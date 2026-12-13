@@ -116,20 +116,24 @@ jobs:
           AVDM="$(ls "$SDKROOT"/cmdline-tools/*/bin/avdmanager 2>/dev/null | head -1)"
           "$SDKM" --licenses < /dev/null > /dev/null || true
           "$SDKM" "platform-tools" "emulator" "system-images;android-26;google_apis;x86"
-          echo no | "$AVDM" create avd -n api26 -k "system-images;android-26;google_apis;x86" -d pixel --force
+          echo no | "$AVDM" create avd -n api26 -k "system-images;android-26;google_apis;x86" --abi x86 --force
+          "$SDKROOT/emulator/emulator" -list-avds
+          ls -la "$HOME/.android/avd" || true
+          ADB="$SDKROOT/platform-tools/adb"
+          export PATH="$SDKROOT/platform-tools:$SDKROOT/emulator:$PATH"
           nohup "$SDKROOT/emulator/emulator" -avd api26 -no-window -no-audio -no-boot-anim \
             -no-snapshot -gpu swiftshader_indirect > /tmp/emulator-out.log 2>&1 &
-          adb start-server
-          adb wait-for-device
-          timeout 420 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 5; done'
-          adb shell getprop ro.build.version.sdk
-          adb install -r app/build/outputs/apk/debug/app-debug.apk
-          adb shell pm list packages | grep myaiphone
-          adb logcat -c
-          adb shell am start -W -n com.myaiphone.debug/com.myaiphone.ui.auth.LoginActivity
+          "$ADB" start-server
+          "$ADB" wait-for-device
+          timeout 600 bash -c 'until [ "$("$0" shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 5; done' "$ADB"
+          "$ADB" shell getprop ro.build.version.sdk
+          "$ADB" install -r app/build/outputs/apk/debug/app-debug.apk
+          "$ADB" shell pm list packages | grep myaiphone
+          "$ADB" logcat -c
+          "$ADB" shell am start -W -n com.myaiphone.debug/com.myaiphone.ui.auth.LoginActivity
           sleep 15
-          adb shell dumpsys window | grep -i mCurrentFocus || true
-          adb logcat -d > /tmp/logcat.txt
+          "$ADB" shell dumpsys window | grep -i mCurrentFocus || true
+          "$ADB" logcat -d > /tmp/logcat.txt
           if grep -q "FATAL EXCEPTION" /tmp/logcat.txt; then
             echo crash-on-launch > /tmp/emu.result
             exit 1
