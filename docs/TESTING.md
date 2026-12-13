@@ -28,6 +28,19 @@ Robolectric runs the real Android framework classes on the JVM at API 26/27, so 
 tests exercise Android-8-specific code paths (permission helpers, Build checks) without a
 device.
 
+### Emulator smoke test (manual dispatch)
+
+`.github/workflows/android.yml` also contains an `emulator` job that installs the APK on a
+real API 26 system image, launches `LoginActivity` and fails on any `FATAL EXCEPTION`.
+It runs only when dispatched by hand (`Run workflow` → *Run the API 26 emulator smoke test*)
+because a full emulator boot is slow; it is not part of the per-push job.
+
+State of that job as of this commit: the workflow downloads the `android-26;google_apis;x86`
+image, creates the AVD and starts the emulator correctly, but the emulator had not finished
+booting inside the hosted runner's budget in our trial runs, so **the APK launch has not
+been confirmed by the emulator here**. Treat item 1 of the manual checklist below as the
+authoritative check on your own phone.
+
 ## Manually verifiable in the published APK
 
 These flows are implemented and compile/ship, but their behaviour depends on the phone,

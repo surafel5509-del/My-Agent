@@ -19,6 +19,7 @@ XML views), because the target device is an older phone.
 | Compile | **Green** — `:app:assembleDebug` and `:app:assembleRelease` both succeed in GitHub Actions |
 | Unit tests | **Green** — JVM + Robolectric suites at SDK 26 and 27 (`docs/TESTING.md`) |
 | APK | Produced by every CI run as the `my-ai-phone-apk` artifact and signature-checked with `apksigner` |
+| Emulator launch | Automated API 26 emulator job exists but did not complete a boot on the hosted runner — verify item 1 of the device checklist on your phone |
 | Database | Migration `0001_init.sql` applied; RLS enabled and verified on all five tables |
 | Edge Functions | `ai-models`, `ai-chat`, `delete-account` deployed (v1) on project `jalsglwgpibndemurkmv` |
 | AI replies | **Needs your keys** — add `OPENROUTER_API_KEY` / `GROQ_API_KEY` as function secrets |

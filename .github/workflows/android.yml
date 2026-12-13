@@ -85,7 +85,7 @@ jobs:
 
   emulator:
     name: API 26 emulator smoke test
-    if: (github.event_name == 'workflow_dispatch' && inputs.run_emulator) || (github.event_name == 'push' && github.ref == 'refs/heads/arena/4bc5f5e5-my-agent')
+    if: github.event_name == 'workflow_dispatch' && inputs.run_emulator
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -124,8 +124,8 @@ jobs:
           nohup "$SDKROOT/emulator/emulator" -avd api26 -no-window -no-audio -no-boot-anim \
             -no-snapshot -gpu swiftshader_indirect > /tmp/emulator-out.log 2>&1 &
           "$ADB" start-server
-          "$ADB" wait-for-device
-          timeout 600 bash -c 'until [ "$("$0" shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 5; done' "$ADB"
+          timeout 180 "$ADB" wait-for-device
+          timeout 540 bash -c 'until [ "$("$0" shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 5; done' "$ADB"
           "$ADB" shell getprop ro.build.version.sdk
           "$ADB" install -r app/build/outputs/apk/debug/app-debug.apk
           "$ADB" shell pm list packages | grep myaiphone
