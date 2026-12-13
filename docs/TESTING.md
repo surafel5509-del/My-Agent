@@ -21,6 +21,7 @@ This document is deliberately blunt about what has been executed and what has no
 | `ToolValidatorTest` | required/unknown/typed/enum/range argument validation for tools |
 | `AgentEngineTest` | tool-call loop, tool-result feedback, sensitive-action confirmation + denial, unknown tool rejection (`run_shell` is refused), invalid-argument rejection, gateway error surfacing, tools omitted when disabled |
 | `SseParserTest` | delta/done/[DONE]/comments/malformed-chunk handling, tool_calls in final event, catalog JSON contract |
+| `KeyRulesTest` | sanitisation of pasted keys, minimum length, inner-space rejection, advisory prefix check, masking (keys are never shown in full) |
 | `PrefsTest` (Robolectric **SDK 26**) | defaults, persistence of provider/model across restarts, `clearAll` preserves theme/language/onboarding, permission helpers on API 26 |
 | `PrefsApi27Test` (Robolectric **SDK 27**) | settings layer on Android 8.1 |
 
@@ -56,6 +57,8 @@ as "to be run on your device":
 | 5 | FREE MODELS button | Chat toolbar / Settings |
 | 6 | Send a message and stream a reply (needs provider secret) | Chat |
 | 7 | Provider/model saved after killing the app | Prefs/Room |
+| 7b | Save your own OpenRouter/Groq key in Settings, chat, then restart and chat again | Settings → Your own API keys |
+| 7c | Remove keys and confirm chat falls back to the server gateway | Settings → Remove keys |
 | 8 | English voice input | Mic button |
 | 9 | Amharic voice input | Mic + Settings → voice language |
 | 10 | Floating bubble over another app | Settings → floating assistant |

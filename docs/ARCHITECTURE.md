@@ -6,7 +6,8 @@
 ui/            Activities + XML views (ViewBinding). No business logic.
 agent/         AssistantController (app-scoped state machine), AgentEngine (tool loop),
                SystemPrompts, AgentEvent stream.
-ai/            Provider/ModelCatalog models, EdgeClient (SSE + JSON), SseParser, free-model rules.
+ai/            Provider/ModelCatalog models, EdgeClient (SSE + JSON), LocalGateway (direct to
+               provider with a user key), RoutingGateway, SseParser, free-model rules.
 data/remote/   SupabaseConfig, SupabaseAuth (GoTrue), SessionStore, Http (OkHttp + kotlinx JSON).
 data/local/    Room: conversations, messages, action_logs.
 data/repo/     ConversationRepository (local-first), CloudRepository (PostgREST mirror),
@@ -59,6 +60,23 @@ for each tool call:
 
 Tool output is what the model sees, so the model cannot claim success that did not
 happen: failed and declined results are explicit `FAILED:` / `USER DECLINED:` strings.
+
+## Two transports, one interface
+
+`AgentEngine` only knows `AiGateway`. `RoutingGateway` chooses per request:
+
+```
+Provider.current() has a saved key?  ──yes──►  LocalGateway ──► openrouter.ai / api.groq.com
+                │                                   (user's key, device only)
+                no
+                ▼
+        EdgeClient ──► ai-chat Edge Function ──► provider (app's server-side key)
+```
+
+Model catalogs follow the same rule, so a saved Groq key lets the model list load even
+when the server has no Groq secret. Both paths share the same wire types, the same
+streaming parser contract and the same error taxonomy, so the UI cannot tell them apart
+except by the label shown in Settings.
 
 ## Adding a phone tool
 

@@ -11,12 +11,15 @@
 | Phone-action audit log | Room DB + `action_logs` | you only |
 | Session tokens | `EncryptedSharedPreferences` (Android Keystore), with a private-preferences fallback on devices with broken keystores | app sandbox |
 | Screen content | **never persisted** — read on demand, held in memory for the current request | sent only to the AI provider you selected, only when a tool like `get_screen_context` is used |
+| Your own provider key (optional, Settings → API keys) | `EncryptedSharedPreferences` on this device only | nobody else — never uploaded, never synced, never in the APK |
 | Audio | **never persisted** — handled by the system speech service you already installed | Google's recogniser, under your device settings |
 
 ## Data flow
 
 1. **Authentication** — email/password goes to Supabase Auth over HTTPS.
-2. **Chat** — the app sends your message, recent conversation turns, selected tool
+2. **Chat** — if you saved your own provider key, the request goes **straight from your
+   phone to OpenRouter/Groq** with that key and never touches Supabase. Otherwise the app
+   sends your message, recent conversation turns, selected tool
    definitions and (optionally) a screen snapshot to the `ai-chat` Edge Function with your
    JWT. The function forwards it to OpenRouter or Groq using a server-side key.
 3. **Models** — the catalog is fetched by `ai-models`; pricing metadata comes from the
@@ -50,7 +53,7 @@
 | Party | Receives | When |
 | --- | --- | --- |
 | Supabase | account data, chats, action log | always |
-| OpenRouter / Groq | the prompt, recent turns, tool definitions, screen snapshot | when you send a message |
+| OpenRouter / Groq | the prompt, recent turns, tool definitions, screen snapshot (and your key, as the `Authorization` header, when you use your own) | when you send a message |
 | Google (speech) | audio while listening; transcript | when you tap the microphone |
 
 ## Honest limitations

@@ -2,6 +2,7 @@ package com.myaiphone.data.repo
 
 import com.myaiphone.ai.EdgeClient
 import com.myaiphone.ai.FreeModelFilter
+import com.myaiphone.ai.LocalGateway
 import com.myaiphone.ai.ModelCatalog
 import com.myaiphone.ai.ModelInfo
 import com.myaiphone.ai.Provider
@@ -13,7 +14,10 @@ import kotlinx.coroutines.sync.withLock
  * Model catalog with a short-lived cache: provider APIs are not polled, and a manual
  * refresh always bypasses the cache.
  */
-class ModelRepository(private val edge: EdgeClient) {
+class ModelRepository(
+    private val edge: EdgeClient,
+    private val local: LocalGateway? = null
+) {
 
     private data class Cached(val catalog: ModelCatalog, val atMillis: Long)
 
@@ -27,7 +31,13 @@ class ModelRepository(private val edge: EdgeClient) {
         if (!forceRefresh && cached != null && now - cached.atMillis < ttlMillis) {
             return cached.catalog
         }
-        val fresh = edge.fetchModels(provider)
+        // With a user-supplied key we ask the provider directly; otherwise the app's
+        // Edge Function supplies the catalog (keeping server keys server-side).
+        val fresh = if (local != null && local.hasKey(provider)) {
+            local.fetchModels(provider)
+        } else {
+            edge.fetchModels(provider)
+        }
         cache[provider] = Cached(fresh, now)
         Log.d("Loaded ${fresh.models.size} models for ${provider.id} (${fresh.verification})")
         fresh

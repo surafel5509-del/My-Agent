@@ -36,7 +36,7 @@ what is a documented manual checklist.
 | Area | Implemented behaviour |
 | --- | --- |
 | **AI chat** | Streaming replies, Markdown rendering, copy/retry/stop, timestamps, per-conversation memory, rename/delete, local-first history mirrored to Supabase |
-| **Providers** | OpenRouter and Groq, dynamic model catalogs from their official APIs, search, refresh, real pricing metadata, verified **FREE MODELS** flow |
+| **Providers** | OpenRouter and Groq, dynamic model catalogs from their official APIs, search, refresh, real pricing metadata, verified **FREE MODELS** flow, plus optional bring-your-own-key stored encrypted on the device |
 | **Floating assistant** | Draggable bubble above other apps (`TYPE_APPLICATION_OVERLAY`), expandable panel with mic, text input, replies, in-panel confirmations, foreground service + notification, remembers the last conversation |
 | **Voice** | Google `SpeechRecognizer` in English and Amharic with language-capability probing, optional review-before-send, TTS replies, graceful fallbacks |
 | **Screen understanding** | User-enabled `AccessibilityService`: reads visible text/elements, taps, types, scrolls, Back/Home/Recents, notifications; password and secure windows are never read |
@@ -62,8 +62,9 @@ These are deliberate, documented limits — not bugs:
   MODELS filter is only enabled for Groq when the server operator verifies models via a
   `GROQ_FREE_MODELS` secret; otherwise the UI explains why verification is impossible.
 * **No API keys in the APK.** Only the public Supabase anon key ships. Provider keys are
-  Edge Function secrets. A "bring your own key" mode is intentionally not shipped,
-  because a key inside an APK is not a secret.
+  Edge Function secrets. If you prefer to use your own key, Settings → *Your own API keys*
+  stores it in Android-Keystore-backed encrypted storage **on your device only** and the
+  app then calls OpenRouter/Groq directly — nothing is uploaded, synced or bundled.
 
 ## Architecture
 

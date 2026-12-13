@@ -181,4 +181,18 @@
     <string name="recover_settings">ቅንብሮችን ክፈት</string>
     <string name="backend_error">የአገልጋይ ስህተት: %1$s</string>
     <string name="action_not_supported">ይህ ተግባር በዚህ መሳሪያ ወይም በዚህ የAndroid ስሪት አይደገፍም።</string>
+    <string name="settings_api_keys">የራስዎ የኤፒአይ ቁልፎች</string>
+    <string name="api_keys_body">አማራጭ። የራስዎን OpenRouter ወይም Groq ቁልፍ ያስቀምጡ፤ መተግበሪያው ያለ አገልጋይ በቀጥታ ወደዚያ አቅራቢ ይነጋገራል። ቁልፎቹ በዚህ መሣሪያ ላይ ብቻ ተመስጥረው ይቀመጣሉ፤ አይላኩም፣ አይመሳሰሉም፣ በAPK ውስጥም አይካተቱም። ባዶ ቢተዉ የመተግበሪያው አገልጋይ ይጠቀማል።</string>
+    <string name="openrouter_key_hint">የOpenRouter ቁልፍ (sk-or-…)</string>
+    <string name="groq_key_hint">የGroq ቁልፍ (gsk_…)</string>
+    <string name="save_keys">ቁልፎችን አስቀምጥ</string>
+    <string name="clear_keys">ቁልፎችን አስወግድ</string>
+    <string name="api_keys_saved">ቁልፎቹ በዚህ መሣሪያ ላይ ተቀምጠዋል</string>
+    <string name="api_keys_cleared">ቁልፎቹ ተወግደዋል</string>
+    <string name="api_keys_invalid">ቁልፉ ያልተሟላ ይመስላል (ቢያንስ 20 ፊደሎች፣ ክፍተት የለውም)</string>
+    <string name="api_keys_prefix_warning">የ%1$s ቁልፎች አብዛኛውን ጊዜ በ%2$s ይጀምራሉ — ቢሆንም ተቀምጧል</string>
+    <string name="keys_mode_local">ሁኔታ፦ የራስዎ %s ቁልፍ (በቀጥታ ወደ አቅራቢው)</string>
+    <string name="keys_mode_gateway">ሁኔታ፦ የመተግበሪያው አገልጋይ</string>
+    <string name="clear_keys_confirm">ሁለቱም የተቀመጡ ቁልፎች ከዚህ መሣሪያ ይወገዱ?</string>
+    <string name="keys_saved_as">በዚህ መሣሪያ ላይ ተቀምጧል፦ %1$s</string>
 </resources>

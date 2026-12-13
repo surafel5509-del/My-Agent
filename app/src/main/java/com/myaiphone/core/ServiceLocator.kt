@@ -3,6 +3,8 @@ package com.myaiphone.core
 import android.content.Context
 import com.myaiphone.agent.AgentEngine
 import com.myaiphone.ai.EdgeClient
+import com.myaiphone.ai.LocalGateway
+import com.myaiphone.ai.RoutingGateway
 import com.myaiphone.data.local.AppDatabase
 import com.myaiphone.data.remote.SessionStore
 import com.myaiphone.data.remote.SupabaseAuth
@@ -25,6 +27,12 @@ object ServiceLocator {
     lateinit var auth: SupabaseAuth
         private set
     lateinit var edge: EdgeClient
+        private set
+    lateinit var apiKeys: ApiKeys
+        private set
+    lateinit var gateway: RoutingGateway
+        private set
+    lateinit var localGateway: LocalGateway
         private set
     lateinit var database: AppDatabase
         private set
@@ -50,20 +58,24 @@ object ServiceLocator {
         sessionStore = SessionStore(appContext)
         auth = SupabaseAuth(config, sessionStore)
         edge = EdgeClient(config, auth)
-        database = AppDatabase.get(appContext)
-        conversations = ConversationRepository(database.conversations(), database.messages())
-        models = ModelRepository(edge)
-        cloud = CloudRepository(config, auth)
-        phoneActions = PhoneActionManager(appContext, database.actionLogs())
-        agent = AgentEngine(
-            gateway = object : com.myaiphone.agent.AiGateway {
+        apiKeys = ApiKeys(appContext)
+        localGateway = LocalGateway(apiKeys)
+        gateway = RoutingGateway(
+            keys = apiKeys,
+            local = localGateway,
+            remote = object : com.myaiphone.agent.AiGateway {
                 override suspend fun stream(
                     request: com.myaiphone.ai.ChatRequest,
                     onDelta: suspend (String) -> Unit
                 ) = edge.stream(request, onDelta)
-            },
-            tools = phoneActions
+            }
         )
+        database = AppDatabase.get(appContext)
+        conversations = ConversationRepository(database.conversations(), database.messages())
+        models = ModelRepository(edge, localGateway)
+        cloud = CloudRepository(config, auth)
+        phoneActions = PhoneActionManager(appContext, database.actionLogs())
+        agent = AgentEngine(gateway = gateway, tools = phoneActions)
     }
 
     fun context(): Context = appContext

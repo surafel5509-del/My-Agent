@@ -198,4 +198,18 @@
     <string name="recover_settings">Open settings</string>
     <string name="backend_error">Backend error: %1$s</string>
     <string name="action_not_supported">This action is not supported on this device or Android version.</string>
+    <string name="settings_api_keys">Your own API keys</string>
+    <string name="api_keys_body">Optional. Save your own OpenRouter or Groq key and the app talks to that provider directly, with no server in between. Keys are encrypted on this device only and are never uploaded, synced or put in the APK. Leave a field empty to keep using the app's server gateway.</string>
+    <string name="openrouter_key_hint">OpenRouter key (sk-or-…)</string>
+    <string name="groq_key_hint">Groq key (gsk_…)</string>
+    <string name="save_keys">Save keys</string>
+    <string name="clear_keys">Remove keys</string>
+    <string name="api_keys_saved">Keys saved on this device</string>
+    <string name="api_keys_cleared">Keys removed</string>
+    <string name="api_keys_invalid">That key looks incomplete (at least 20 characters, no spaces)</string>
+    <string name="api_keys_prefix_warning">%1$s keys usually start with %2$s — saved anyway</string>
+    <string name="keys_mode_local">Mode: your own %s key (direct to provider)</string>
+    <string name="keys_mode_gateway">Mode: app server gateway</string>
+    <string name="clear_keys_confirm">Remove both saved keys from this device?</string>
+    <string name="keys_saved_as">Saved on this device: %1$s</string>
 </resources>

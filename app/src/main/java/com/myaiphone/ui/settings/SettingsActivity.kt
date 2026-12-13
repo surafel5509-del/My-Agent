@@ -8,7 +8,9 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.myaiphone.R
+import com.myaiphone.ai.Provider
 import com.myaiphone.core.AppLanguage
+import com.myaiphone.core.KeyRules
 import com.myaiphone.core.Prefs
 import com.myaiphone.core.ServiceLocator
 import com.myaiphone.core.ThemeMode
@@ -35,6 +37,7 @@ class SettingsActivity : AppCompatActivity() {
         setupAccount()
         setupAppearance()
         setupAi()
+        setupApiKeys()
         setupVoice()
         setupAssistant()
         setupData()
@@ -168,6 +171,73 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Optional bring-your-own-key block. Saving a key makes the app call the provider
+     * directly; removing it falls back to the app's Edge Function gateway.
+     */
+    private fun setupApiKeys() {
+        val keys = ServiceLocator.apiKeys
+        binding.saveKeysButton.setOnClickListener {
+            val entered = mutableMapOf<Provider, String>()
+            val openRouter = binding.openRouterKeyInput.text?.toString().orEmpty()
+            val groq = binding.groqKeyInput.text?.toString().orEmpty()
+
+            var problem: String? = null
+            if (KeyRules.sanitize(openRouter).isNotEmpty()) {
+                val key = KeyRules.sanitize(openRouter)
+                if (KeyRules.looksValid(key)) entered[Provider.OPENROUTER] = key else problem = getString(R.string.api_keys_invalid)
+            }
+            if (KeyRules.sanitize(groq).isNotEmpty()) {
+                val key = KeyRules.sanitize(groq)
+                if (KeyRules.looksValid(key)) entered[Provider.GROQ] = key else problem = getString(R.string.api_keys_invalid)
+            }
+
+            if (problem != null) {
+                snack(problem)
+                return@setOnClickListener
+            }
+            if (entered.isEmpty()) {
+                snack(getString(R.string.api_keys_invalid))
+                return@setOnClickListener
+            }
+
+            var warning: String? = null
+            entered.forEach { (provider, key) ->
+                keys.save(provider, key)
+                if (!KeyRules.prefixMatches(provider, key)) {
+                    warning = getString(
+                        R.string.api_keys_prefix_warning,
+                        provider.label,
+                        if (provider == Provider.OPENROUTER) "sk-or-" else "gsk_"
+                    )
+                }
+            }
+            binding.openRouterKeyInput.text?.clear()
+            binding.groqKeyInput.text?.clear()
+            snack(warning ?: getString(R.string.api_keys_saved))
+            refreshValues()
+        }
+
+        binding.clearKeysButton.setOnClickListener {
+            if (!ServiceLocator.apiKeys.anyStored()) {
+                snack(getString(R.string.api_keys_cleared))
+                return@setOnClickListener
+            }
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.clear_keys)
+                .setMessage(R.string.clear_keys_confirm)
+                .setPositiveButton(R.string.delete) { _, _ ->
+                    ServiceLocator.apiKeys.clearAll()
+                    binding.openRouterKeyInput.text?.clear()
+                    binding.groqKeyInput.text?.clear()
+                    snack(getString(R.string.api_keys_cleared))
+                    refreshValues()
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
+    }
+
     private fun setupVoice() {
         binding.ttsSwitch.setOnCheckedChangeListener { _, checked -> Prefs.setTtsEnabled(checked) }
         binding.previewSwitch.setOnCheckedChangeListener { _, checked -> Prefs.setVoicePreview(checked) }
@@ -292,6 +362,16 @@ class SettingsActivity : AppCompatActivity() {
             if (Permissions.canDrawOverlays(this)) getString(R.string.granted) else getString(R.string.not_granted)
         binding.accessibilityStatus.text =
             if (Permissions.isAccessibilityEnabled(this)) getString(R.string.granted) else getString(R.string.not_granted)
+        val activeProvider = Provider.current()
+        val keys = ServiceLocator.apiKeys
+        binding.apiModeText.text =
+            if (keys.has(activeProvider)) getString(R.string.keys_mode_local, activeProvider.label)
+            else getString(R.string.keys_mode_gateway)
+        binding.openRouterKeyLayout.helperText = keys.masked(Provider.OPENROUTER)
+            ?.let { getString(R.string.keys_saved_as, it) }
+        binding.groqKeyLayout.helperText = keys.masked(Provider.GROQ)
+            ?.let { getString(R.string.keys_saved_as, it) }
+
         binding.toolsSwitch.isChecked = Prefs.toolsEnabled()
         binding.toolsSwitch.jumpDrawablesToCurrentState()
     }
