@@ -24,19 +24,40 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
-      - name: Unit tests
-        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
-      - name: Assemble debug + release APK
+
+      - name: Build and unit-test
         run: |
-          gradle :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
+          set -o pipefail
+          gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease \
+            --no-daemon --stacktrace --continue 2>&1 | tee build.log
+
+      # Compile/test failures are surfaced as one check-run annotation so the details
+      # can be read over the API even when raw logs are unavailable.
+      - name: Report diagnostics
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.parse
+          lines = []
+          try:
+              with open("build.log", encoding="utf-8", errors="replace") as fh:
+                  lines = fh.read().splitlines()
+          except FileNotFoundError:
+              lines = ["build.log missing"]
+          interesting = [l for l in lines if l.startswith("e: ") or "error:" in l or "FAILURE" in l]
+          tail = lines[-260:]
+          text = "\n".join(interesting[:80] + ["---- tail ----"] + tail)
+          print("::error::" + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
+          PY
+
       - name: Inspect APKs
         run: |
-          set -x
           for f in app/build/outputs/apk/*/*.apk; do
             echo "== $f"; ls -lh "$f"
             "${ANDROID_HOME}/build-tools/34.0.0/aapt2" dump badging "$f" | head -20 || true
             "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --print-certs "$f" | head -6 || true
           done
+
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
@@ -45,10 +66,14 @@ jobs:
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
           if-no-files-found: error
-      - name: Upload test report
+
+      - name: Upload build log and test report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: unit-test-report
-          path: app/build/reports/tests/testDebugUnitTest
+          name: build-log
+          path: |
+            build.log
+            app/build/reports/tests/testDebugUnitTest
+            app/build/test-results/testDebugUnitTest
           if-no-files-found: ignore
