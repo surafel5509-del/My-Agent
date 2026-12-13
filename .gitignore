@@ -1,0 +1,7 @@
+.secrets/
+*.jks
+local.properties
+.gradle/
+build/
+*.iml
+.idea/

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand -->
+    <color name="brand_indigo">#4C6FFF</color>
+    <color name="brand_indigo_dark">#3355DB</color>
+    <color name="brand_mint">#22D3A6</color>
+    <color name="brand_violet">#B18CFF</color>
+    <color name="brand_amber">#FFB84D</color>
+    <color name="brand_red">#FF5C6C</color>
+
+    <!-- Dark theme -->
+    <color name="dark_bg">#0A0E14</color>
+    <color name="dark_surface">#121822</color>
+    <color name="dark_surface_2">#1A2230</color>
+    <color name="dark_surface_3">#222C3C</color>
+    <color name="dark_outline">#2C3748</color>
+    <color name="dark_text">#EAF0F8</color>
+    <color name="dark_text_muted">#93A1B5</color>
+
+    <!-- Light theme -->
+    <color name="light_bg">#F6F8FC</color>
+    <color name="light_surface">#FFFFFF</color>
+    <color name="light_surface_2">#EEF2F9</color>
+    <color name="light_surface_3">#E2E9F4</color>
+    <color name="light_outline">#D3DCEA</color>
+    <color name="light_text">#0E1621</color>
+    <color name="light_text_muted">#5A6B82</color>
+
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="scrim">#99000000</color>
+    <color name="bubble_user_dark">#2A3B63</color>
+    <color name="bubble_user_light">#E4EBFF</color>
+    <color name="code_bg_dark">#0D131C</color>
+    <color name="code_bg_light">#F1F4FA</color>
+</resources>

@@ -1,0 +1,5 @@
+# Copy to local.properties (NOT committed) when building locally.
+sdk.dir=/path/to/Android/sdk
+# Optional overrides:
+# MYAI_SUPABASE_URL=https://<ref>.supabase.co
+# MYAI_SUPABASE_ANON_KEY=<anon key>

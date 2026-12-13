@@ -1,0 +1,70 @@
+package com.myaiphone.core
+
+import android.content.Context
+import com.myaiphone.agent.AgentEngine
+import com.myaiphone.ai.EdgeClient
+import com.myaiphone.data.local.AppDatabase
+import com.myaiphone.data.remote.SessionStore
+import com.myaiphone.data.remote.SupabaseAuth
+import com.myaiphone.data.remote.SupabaseConfig
+import com.myaiphone.data.repo.CloudRepository
+import com.myaiphone.data.repo.ConversationRepository
+import com.myaiphone.data.repo.ModelRepository
+import com.myaiphone.phone.PhoneActionManager
+
+/**
+ * Small manual DI container. Avoiding a full DI framework keeps startup fast on an
+ * Android 8 phone (no annotation scanning, no reflection graphs).
+ */
+object ServiceLocator {
+
+    lateinit var config: SupabaseConfig
+        private set
+    lateinit var sessionStore: SessionStore
+        private set
+    lateinit var auth: SupabaseAuth
+        private set
+    lateinit var edge: EdgeClient
+        private set
+    lateinit var database: AppDatabase
+        private set
+    lateinit var conversations: ConversationRepository
+        private set
+    lateinit var models: ModelRepository
+        private set
+    lateinit var cloud: CloudRepository
+        private set
+    lateinit var phoneActions: PhoneActionManager
+        private set
+    lateinit var agent: AgentEngine
+        private set
+    val assistant: com.myaiphone.agent.AssistantController by lazy { com.myaiphone.agent.AssistantController() }
+
+    private lateinit var appContext: Context
+
+    fun init(context: Context) {
+        if (::auth.isInitialized) return
+        appContext = context.applicationContext
+
+        config = SupabaseConfig.fromBuild()
+        sessionStore = SessionStore(appContext)
+        auth = SupabaseAuth(config, sessionStore)
+        edge = EdgeClient(config, auth)
+        database = AppDatabase.get(appContext)
+        conversations = ConversationRepository(database.conversations(), database.messages())
+        models = ModelRepository(edge)
+        cloud = CloudRepository(config, auth)
+        phoneActions = PhoneActionManager(appContext, database.actionLogs())
+        agent = AgentEngine(
+            gateway = object : com.myaiphone.agent.AiGateway {
+                override suspend fun stream(
+                    request: com.myaiphone.ai.ChatRequest,
+                    onDelta: (String) -> Unit
+                ) = edge.stream(request, onDelta)
+            },
+            tools = phoneActions
+        )
+    }
+
+    fun context(): Context = appContext
+}
