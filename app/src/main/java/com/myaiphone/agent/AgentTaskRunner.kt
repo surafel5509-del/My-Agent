@@ -102,7 +102,19 @@ class AgentTaskRunner(
         if (objective.isBlank()) return
         if (job?.isActive == true) return
         paused = false
-        _state.value = State(busy = true, status = TaskStatus.PLANNING, activity = _state.value.activity)
+        // Keep the integration + history lists; reset only the live task view.
+        _state.update {
+            it.copy(
+                task = null,
+                steps = emptyList(),
+                status = TaskStatus.PLANNING,
+                activity = emptyList(),
+                error = null,
+                busy = true,
+                paused = false,
+                pendingApproval = null
+            )
+        }
         job = scope.launch { runTask(objective, config, language, maxSteps) }
     }
 
