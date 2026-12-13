@@ -74,7 +74,8 @@ class AgentEngineTest {
         override suspend fun stream(request: ChatRequest, onDelta: suspend (String) -> Unit): ChatResponse {
             requests.add(request)
             val response = responses.removeAt(0)
-            response.content?.let(onDelta)
+            val text = response.content
+            if (text != null && text.isNotEmpty()) onDelta(text)
             return response
         }
     }
