@@ -12,6 +12,22 @@ XML views), because the target device is an older phone.
   <img src="docs/screens/hero.png" alt="MY AI PHONE" width="720">
 </p>
 
+## Current status (verified, not aspirational)
+
+| Item | State |
+| --- | --- |
+| Compile | **Green** — `:app:assembleDebug` and `:app:assembleRelease` both succeed in GitHub Actions |
+| Unit tests | **Green** — JVM + Robolectric suites at SDK 26 and 27 (`docs/TESTING.md`) |
+| APK | Produced by every CI run as the `my-ai-phone-apk` artifact and signature-checked with `apksigner` |
+| Database | Migration `0001_init.sql` applied; RLS enabled and verified on all five tables |
+| Edge Functions | `ai-models`, `ai-chat`, `delete-account` deployed (v1) on project `jalsglwgpibndemurkmv` |
+| AI replies | **Needs your keys** — add `OPENROUTER_API_KEY` / `GROQ_API_KEY` as function secrets |
+| On-device voice & screen actions | Implemented; needs your phone (permission prompts, installed speech service) |
+
+See [docs/TESTING.md](docs/TESTING.md) for the exact list of what has been executed and
+what is a documented manual checklist.
+
+
 ---
 
 ## What it does
