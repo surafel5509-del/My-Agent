@@ -1,0 +1,16 @@
+# Supabase CLI configuration for MY AI PHONE.
+# Function secrets (set with `supabase secrets set ...` or the dashboard):
+#   OPENROUTER_API_KEY  – server-side OpenRouter key
+#   GROQ_API_KEY        – server-side Groq key
+#   GROQ_FREE_MODELS    – optional comma separated allowlist of verified free Groq models
+
+project_id = "jalsglwgpibndemurkmv"
+
+[functions.ai-models]
+verify_jwt = true
+
+[functions.ai-chat]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true
