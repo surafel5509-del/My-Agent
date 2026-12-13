@@ -119,9 +119,13 @@ class McpSchemaTest {
             put("additionalProperties", JsonPrimitive(false))
             put("properties", buildJsonObject { put("owner", buildJsonObject { put("type", "string") }) })
         }
+        val closedArgs = buildJsonObject {
+            put("owner", "me")
+            put("unexpected", "value")
+        }
         assertEquals(
             "Unexpected argument \"unexpected\"",
-            McpSchema.validate(closed, extra)
+            McpSchema.validate(closed, closedArgs)
         )
     }
 

@@ -54,10 +54,28 @@ class AgentRepository(
                 put("user_id", owner)
             }
         }
-        val body = request("POST", "agent_tasks", payload.toString(), prefer = "return=representation")
+        val body = try {
+            request("POST", "agent_tasks", payload.toString(), prefer = "return=representation")
+        } catch (e: AppException) {
+            // The unique (user_id, idempotency_key) constraint means a retried task must
+            // return the task that already exists instead of creating a second one.
+            if (e.error.httpCode == 409) {
+                return findByKey(owner, dto.idempotencyKey)
+                    ?: throw AppException(appError(ErrorKind.UNKNOWN, "That task already exists"))
+            }
+            throw e
+        }
         return decodeList<AgentTaskDto>(body).firstOrNull()
             ?: throw AppException(appError(ErrorKind.UNKNOWN, "The task was created but could not be read back"))
     }
+
+    private suspend fun findByKey(owner: String, key: String): AgentTaskDto? =
+        decodeList<AgentTaskDto>(
+            request(
+                "GET",
+                "agent_tasks?select=*&user_id=eq.${enc(owner)}&idempotency_key=eq.${enc(key)}&limit=1"
+            )
+        ).firstOrNull()
 
     suspend fun updateTask(taskId: String, patch: JsonObject) {
         request("PATCH", "agent_tasks?id=eq.${enc(taskId)}", patch.toString())
