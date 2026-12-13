@@ -216,7 +216,7 @@
     <string name="agent_reconnecting">Reconnecting… (%1$d/%2$d)</string>
     <string name="try_asking">Try asking</string>
     <string name="suggestion_wifi">Turn on Wi-Fi</string>
-    <string name="suggestion_screen">What's on my screen?</string>
+    <string name="suggestion_screen">What\'s on my screen?</string>
     <string name="suggestion_flashlight">Turn on the flashlight</string>
     <string name="suggestion_alarm">Set an alarm for 7:00</string>
     <string name="scroll_to_latest">Jump to latest message</string>
