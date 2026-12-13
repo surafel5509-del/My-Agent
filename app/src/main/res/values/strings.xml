@@ -199,7 +199,7 @@
     <string name="backend_error">Backend error: %1$s</string>
     <string name="action_not_supported">This action is not supported on this device or Android version.</string>
     <string name="settings_api_keys">Your own API keys</string>
-    <string name="api_keys_body">Optional. Save your own OpenRouter or Groq key and the app talks to that provider directly, with no server in between. Keys are encrypted on this device only and are never uploaded, synced or put in the APK. Leave a field empty to keep using the app's server gateway.</string>
+    <string name="api_keys_body">Optional. Save your own OpenRouter or Groq key and the app talks to that provider directly, with no server in between. Keys are encrypted on this device only and are never uploaded, synced or put in the APK. Leave a field empty to keep using the app\'s server gateway.</string>
     <string name="openrouter_key_hint">OpenRouter key (sk-or-…)</string>
     <string name="groq_key_hint">Groq key (gsk_…)</string>
     <string name="save_keys">Save keys</string>
