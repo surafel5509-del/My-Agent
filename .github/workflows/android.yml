@@ -109,10 +109,15 @@ jobs:
         run: |
           exec > >(tee /tmp/emu.log) 2>&1
           set -x
-          sdkmanager --licenses < /dev/null > /dev/null || true
-          sdkmanager "platform-tools" "emulator" "system-images;android-26;google_apis;x86"
-          echo no | avdmanager create avd -n api26 -k "system-images;android-26;google_apis;x86" -d pixel --force
-          nohup "$ANDROID_HOME/emulator/emulator" -avd api26 -no-window -no-audio -no-boot-anim \
+          SDKROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKROOT="${SDKROOT:-/usr/local/lib/android/sdk}"
+          ls "$SDKROOT"
+          SDKM="$(ls "$SDKROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)"
+          AVDM="$(ls "$SDKROOT"/cmdline-tools/*/bin/avdmanager 2>/dev/null | head -1)"
+          "$SDKM" --licenses < /dev/null > /dev/null || true
+          "$SDKM" "platform-tools" "emulator" "system-images;android-26;google_apis;x86"
+          echo no | "$AVDM" create avd -n api26 -k "system-images;android-26;google_apis;x86" -d pixel --force
+          nohup "$SDKROOT/emulator/emulator" -avd api26 -no-window -no-audio -no-boot-anim \
             -no-snapshot -gpu swiftshader_indirect > /tmp/emulator-out.log 2>&1 &
           adb start-server
           adb wait-for-device
