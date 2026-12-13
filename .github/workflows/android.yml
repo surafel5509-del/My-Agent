@@ -85,7 +85,7 @@ jobs:
 
   emulator:
     name: API 26 emulator smoke test
-    if: github.event_name == 'workflow_dispatch' && inputs.run_emulator
+    if: (github.event_name == 'workflow_dispatch' && inputs.run_emulator) || (github.event_name == 'push' && github.ref == 'refs/heads/arena/4bc5f5e5-my-agent')
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 40
