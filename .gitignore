@@ -1,0 +1,18 @@
+# Android/Gradle build outputs
+.gradle/
+**/build/
+local.properties
+captures/
+*.apk
+*.aab
+*.ap_
+
+# IDE and local signing material
+.idea/
+*.iml
+*.jks
+*.keystore
+
+# OS/editor noise
+.DS_Store
+Thumbs.db

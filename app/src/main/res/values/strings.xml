@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">MY AI PHONE</string>
+    <string name="accessibility_description">When enabled, MY AI PHONE keeps a short-lived in-memory snapshot of visible accessible labels and text. It sends that text only when you explicitly ask about the current screen, and performs approved actions only after confirmation. Screen text is not uploaded continuously.</string>
+</resources>

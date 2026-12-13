@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">MY AI PHONE</string>
+    <string name="accessibility_description">ይህን አገልግሎት ሲያነቁ፣ MY AI PHONE የሚታዩ የመዳረሻ ምልክቶችንና ጽሑፎችን ለአጭር ጊዜ በማስታወሻ ይይዛል። ስለ አሁኑ ስክሪን በግልጽ ሲጠይቁ ብቻ ያንን ጽሑፍ ይልካል፣ እና ከማረጋገጫ በኋላ ብቻ የተፈቀዱ እርምጃዎችን ይፈጽማል። የስክሪን ጽሑፍ ያለማቋረጥ አይላክም።</string>
+</resources>
