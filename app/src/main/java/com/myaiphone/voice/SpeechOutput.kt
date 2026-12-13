@@ -33,10 +33,18 @@ class SpeechOutput(private val context: Context) {
                 return@OnInitListener
             }
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) = onSpeakingChanged?.invoke(true)
-                override fun onDone(utteranceId: String?) = onSpeakingChanged?.invoke(false)
+                override fun onStart(utteranceId: String?) {
+                    onSpeakingChanged?.invoke(true)
+                }
+
+                override fun onDone(utteranceId: String?) {
+                    onSpeakingChanged?.invoke(false)
+                }
+
                 @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) = onSpeakingChanged?.invoke(false)
+                override fun onError(utteranceId: String?) {
+                    onSpeakingChanged?.invoke(false)
+                }
             })
             pending?.let {
                 pending = null
