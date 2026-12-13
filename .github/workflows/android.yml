@@ -82,3 +82,55 @@ jobs:
             app/build/reports/tests/testDebugUnitTest
             app/build/test-results/testDebugUnitTest
           if-no-files-found: ignore
+
+  emulator:
+    name: API 26 emulator smoke test
+    if: github.event_name == 'workflow_dispatch' && inputs.run_emulator
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: Assemble debug APK
+        run: gradle :app:assembleDebug --no-daemon
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Boot Android 8.0 (API 26), install and launch
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 26
+          target: google_apis
+          arch: x86
+          profile: pixel
+          disable-animations: true
+          script: |
+            set -e
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb logcat -c
+            adb shell am start -W -n com.myaiphone.debug/com.myaiphone.ui.auth.LoginActivity
+            sleep 12
+            adb shell dumpsys window | grep -i mCurrentFocus || true
+            if adb logcat -d | grep -E "FATAL EXCEPTION|E AndroidRuntime"; then
+              echo "::error::Crash detected on launch at API 26"
+              exit 1
+            fi
+            echo "Launch smoke test passed on API 26"
+      - name: Save logcat
+        if: always()
+        run: adb logcat -d > logcat.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api26-logcat
+          path: logcat.txt
+          if-no-files-found: ignore
