@@ -25,6 +25,8 @@ class PrefsTest {
 
     @Before
     fun setUp() {
+        // Start every test from an empty store, regardless of test order.
+        context.getSharedPreferences("myai_prefs", Context.MODE_PRIVATE).edit().clear().commit()
         Prefs.init(context)
     }
 

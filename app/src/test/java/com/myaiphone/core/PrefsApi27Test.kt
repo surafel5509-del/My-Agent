@@ -16,11 +16,13 @@ class PrefsApi27Test {
 
     @Test
     fun settingsWorkOnApi27() {
-        Prefs.init(ApplicationProvider.getApplicationContext<Context>())
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences("myai_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+        Prefs.init(context)
         Prefs.setVoiceLanguage(VoiceLanguage.AMHARIC)
         Prefs.setTtsEnabled(true)
         assertEquals(VoiceLanguage.AMHARIC, Prefs.voiceLanguage())
         assertTrue(Prefs.ttsEnabled())
-        assertEquals("Android 8.1", "Android ${android.os.Build.VERSION.RELEASE}")
+        assertEquals(27, android.os.Build.VERSION.SDK_INT)
     }
 }

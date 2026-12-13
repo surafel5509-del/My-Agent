@@ -44,9 +44,14 @@ jobs:
                   lines = fh.read().splitlines()
           except FileNotFoundError:
               lines = ["build.log missing"]
-          interesting = [l for l in lines if l.startswith("e: ") or "error:" in l or "FAILURE" in l]
-          tail = lines[-260:]
-          text = "\n".join(interesting[:80] + ["---- tail ----"] + tail)
+          interesting = []
+          for i, line in enumerate(lines):
+              if "FAILED" in line and "Task" not in line:
+                  interesting.extend(lines[i:i + 6])
+              elif line.startswith("e: ") or "error:" in line or "FAILURE" in line:
+                  interesting.append(line)
+          tail = lines[-200:]
+          text = "\n".join(interesting[:120] + ["---- tail ----"] + tail)
           print("::error::" + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
           PY
 

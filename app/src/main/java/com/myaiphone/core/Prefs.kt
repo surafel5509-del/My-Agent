@@ -21,7 +21,8 @@ object Prefs {
     private lateinit var sp: SharedPreferences
 
     fun init(context: Context) {
-        if (::sp.isInitialized) return
+        // getSharedPreferences is cached by the framework, so re-resolving is cheap and
+        // keeps tests (and process restarts) from holding a stale instance.
         sp = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     }
 
@@ -125,6 +126,8 @@ object Prefs {
         sp.edit().putBoolean(KEY_A11Y_DISCLOSURE, v).apply()
 
     fun clearAll() {
+        @Suppress("UNUSED_EXPRESSION")
+        check(::sp.isInitialized) { "Prefs.init() was not called" }
         val theme = themeMode()
         val lang = appLanguage()
         val onboarded = onboardingDone()
