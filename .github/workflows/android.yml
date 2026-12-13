@@ -105,31 +105,31 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Boot Android 8.0 (API 26), install and launch
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 26
-          target: google_apis
-          arch: x86
-          profile: pixel
-          disable-animations: true
-          script: |
-            exec > /tmp/emu.log 2>&1
-            set -x
-            adb wait-for-device
-            adb shell getprop ro.build.version.sdk
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell pm list packages | grep myaiphone
-            adb logcat -c
-            adb shell am start -W -n com.myaiphone.debug/com.myaiphone.ui.auth.LoginActivity
-            sleep 12
-            adb shell dumpsys window | grep -i mCurrentFocus || true
-            if adb logcat -d | grep -q "FATAL EXCEPTION"; then
-              adb logcat -d | tail -80
-              echo "crash-on-launch" > /tmp/emu.result
-              exit 1
-            fi
-            echo "launch-ok" > /tmp/emu.result
+      - name: Boot API 26 emulator, install and launch
+        run: |
+          exec > >(tee /tmp/emu.log) 2>&1
+          set -x
+          sdkmanager --licenses < /dev/null > /dev/null || true
+          sdkmanager "platform-tools" "emulator" "system-images;android-26;google_apis;x86"
+          echo no | avdmanager create avd -n api26 -k "system-images;android-26;google_apis;x86" -d pixel --force
+          nohup "$ANDROID_HOME/emulator/emulator" -avd api26 -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect > /tmp/emulator-out.log 2>&1 &
+          adb start-server
+          adb wait-for-device
+          timeout 420 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 5; done'
+          adb shell getprop ro.build.version.sdk
+          adb install -r app/build/outputs/apk/debug/app-debug.apk
+          adb shell pm list packages | grep myaiphone
+          adb logcat -c
+          adb shell am start -W -n com.myaiphone.debug/com.myaiphone.ui.auth.LoginActivity
+          sleep 15
+          adb shell dumpsys window | grep -i mCurrentFocus || true
+          adb logcat -d > /tmp/logcat.txt
+          if grep -q "FATAL EXCEPTION" /tmp/logcat.txt; then
+            echo crash-on-launch > /tmp/emu.result
+            exit 1
+          fi
+          echo launch-ok > /tmp/emu.result
       - name: Report emulator result
         if: always()
         run: |
@@ -139,20 +139,14 @@ jobs:
           fi
           python3 - <<'PY'
           import os
-          path = "/tmp/emu.log"
-          lines = []
-          if os.path.exists(path):
-              with open(path, encoding="utf-8", errors="replace") as fh:
-                  lines = fh.read().splitlines()
-          else:
-              lines = ["emulator script log missing (runner started? check raw logs)"]
-          tail = "\n".join(lines[-120:])
-          print("::error::emulator%0A" + tail.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
+          parts = []
+          for path in ("/tmp/emu.log", "/tmp/emulator-out.log", "/tmp/logcat.txt"):
+              if os.path.exists(path):
+                  with open(path, encoding="utf-8", errors="replace") as fh:
+                      lines = fh.read().splitlines()
+                  parts.append("== " + path)
+                  parts.extend(lines[-45:])
+          text = "\n".join(parts) or "no diagnostics captured"
+          print("::error::emulator%0A" + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
           PY
           exit 1
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: api26-emulator-log
-          path: /tmp/emu.log
-          if-no-files-found: ignore
