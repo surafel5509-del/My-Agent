@@ -59,7 +59,7 @@ object ServiceLocator {
             gateway = object : com.myaiphone.agent.AiGateway {
                 override suspend fun stream(
                     request: com.myaiphone.ai.ChatRequest,
-                    onDelta: (String) -> Unit
+                    onDelta: suspend (String) -> Unit
                 ) = edge.stream(request, onDelta)
             },
             tools = phoneActions

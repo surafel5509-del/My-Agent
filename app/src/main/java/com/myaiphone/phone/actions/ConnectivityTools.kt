@@ -64,7 +64,10 @@ object ConnectivityTools {
                 )
             } else {
                 @Suppress("DEPRECATION")
-                val changed = runCatching { wm.isWifiEnabled = want }.getOrDefault(false)
+                val changed = runCatching {
+                    wm.isWifiEnabled = want
+                    true
+                }.getOrDefault(false)
                 if (!changed) {
                     ToolResult.fail("Android refused the Wi-Fi change (missing CHANGE_WIFI_STATE permission).")
                 } else {

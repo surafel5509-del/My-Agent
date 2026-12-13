@@ -57,6 +57,7 @@ class SettingsActivity : AppCompatActivity() {
                 .setPositiveButton(R.string.sign_out) { _, _ ->
                     lifecycleScope.launch {
                         ServiceLocator.auth.signOut()
+                        com.myaiphone.data.repo.AccountSync.onSignedOut()
                         startActivity(
                             Intent(this@SettingsActivity, LoginActivity::class.java)
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -78,6 +79,7 @@ class SettingsActivity : AppCompatActivity() {
                         ServiceLocator.assistant.deleteEverything()
                         Prefs.clearAll()
                         ServiceLocator.sessionStore.clear()
+                        com.myaiphone.data.repo.AccountSync.onSignedOut()
                         snack(
                             if (result) getString(R.string.delete_account)
                             else getString(R.string.error_generic)

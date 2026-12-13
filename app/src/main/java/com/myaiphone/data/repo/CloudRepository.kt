@@ -12,7 +12,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -101,6 +100,92 @@ class CloudRepository(
         return runCatching {
             Json.decodeFromString<List<JsonObject>>(body)
         }.getOrDefault(emptyList())
+    }
+
+    // ---- user settings ----
+
+    suspend fun pushSettings(settings: JsonObject) {
+        val token = auth.validAccessToken() ?: return
+        withContext(Dispatchers.IO) {
+            val request = Request.Builder()
+                .url("${config.restBase}/user_settings?on_conflict=user_id")
+                .post(settings.toString().toRequestBody(Http.JSON_MEDIA))
+                .addHeader("apikey", config.anonKey)
+                .addHeader("Authorization", "Bearer $token")
+                .addHeader("Prefer", "resolution=merge-duplicates,return=minimal")
+                .build()
+            runCatching {
+                Http.client.newCall(request).execute().use { resp ->
+                    if (!resp.isSuccessful) Log.w("Settings sync failed: ${resp.code}")
+                }
+            }.onFailure { Log.w("Settings sync error", it) }
+        }
+    }
+
+    suspend fun fetchSettings(): JsonObject? {
+        val body = pull("user_settings?select=provider,model_id,model_label,auto_free_model,tools_enabled,theme,app_language,voice_language,tts_enabled&limit=1")
+            ?: return null
+        return runCatching {
+            Json.decodeFromString<List<JsonObject>>(body).firstOrNull()
+        }.getOrNull()
+    }
+
+    // ---- conversation restore ----
+
+    data class CloudConversation(
+        val id: String,
+        val title: String,
+        val provider: String,
+        val modelId: String,
+        val createdAt: Long,
+        val updatedAt: Long,
+        val messages: List<CloudMessage>
+    )
+
+    data class CloudMessage(
+        val id: String,
+        val role: String,
+        val content: String,
+        val actionSummary: String?,
+        val failed: Boolean,
+        val createdAt: Long
+    )
+
+    /** One request that pulls conversation metadata plus their messages (RLS-scoped). */
+    suspend fun fetchConversationSnapshot(limit: Int = 30): List<CloudConversation> {
+        val select = "id,title,provider,model_id,created_at,updated_at," +
+            "messages(id,role,content,action_summary,failed,created_at)"
+        val body = pull("conversations?select=$select&order=updated_at.desc&limit=$limit") ?: return emptyList()
+        val rows = runCatching { Json.decodeFromString<List<JsonObject>>(body) }.getOrDefault(emptyList())
+        return rows.mapNotNull { row ->
+            val id = row["id"]?.toString()?.trim('"') ?: return@mapNotNull null
+            val messages = (row["messages"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { msgEl ->
+                val msg = msgEl as? JsonObject ?: return@mapNotNull null
+                CloudMessage(
+                    id = msg["id"]?.toString()?.trim('"') ?: return@mapNotNull null,
+                    role = msg["role"]?.toString()?.trim('"')?.uppercase() ?: "USER",
+                    content = msg["content"]?.toString()?.trim('"') ?: "",
+                    actionSummary = msg["action_summary"]?.toString()?.trim('"')?.takeIf { it != "null" },
+                    failed = msg["failed"]?.toString() == "true",
+                    createdAt = parseIso(msg["created_at"]?.toString()?.trim('"'))
+                )
+            } ?: emptyList()
+            CloudConversation(
+                id = id,
+                title = row["title"]?.toString()?.trim('"') ?: "New chat",
+                provider = row["provider"]?.toString()?.trim('"') ?: "openrouter",
+                modelId = row["model_id"]?.toString()?.trim('"').orEmpty(),
+                createdAt = parseIso(row["created_at"]?.toString()?.trim('"')),
+                updatedAt = parseIso(row["updated_at"]?.toString()?.trim('"')),
+                messages = messages
+            )
+        }
+    }
+
+    private fun parseIso(value: String?): Long {
+        if (value.isNullOrBlank() || value == "null") return System.currentTimeMillis()
+        return runCatching { java.time.Instant.parse(value).toEpochMilli() }
+            .getOrDefault(System.currentTimeMillis())
     }
 
     private fun enc(value: String): String = java.net.URLEncoder.encode(value, "UTF-8")

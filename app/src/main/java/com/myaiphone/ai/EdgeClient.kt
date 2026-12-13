@@ -86,7 +86,7 @@ class EdgeClient(
      */
     suspend fun stream(
         request: ChatRequest,
-        onDelta: (String) -> Unit,
+        onDelta: suspend (String) -> Unit,
         onCallStarted: (Call) -> Unit = {}
     ): ChatResponse = withContext(Dispatchers.IO) {
         val token = requireToken()

@@ -37,6 +37,9 @@ interface ConversationDao {
     @Query("DELETE FROM conversations")
     suspend fun deleteAll()
 
+    @Query("SELECT COUNT(*) FROM conversations")
+    suspend fun count(): Int
+
     @Query("SELECT * FROM conversations WHERE cloudSynced = 0 LIMIT :limit")
     suspend fun pendingSync(limit: Int): List<ConversationEntity>
 }

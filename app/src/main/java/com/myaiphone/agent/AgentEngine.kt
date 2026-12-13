@@ -23,7 +23,7 @@ import kotlinx.serialization.json.jsonObject
 interface AiGateway {
     suspend fun stream(
         request: ChatRequest,
-        onDelta: (String) -> Unit
+        onDelta: suspend (String) -> Unit
     ): ChatResponse
 }
 

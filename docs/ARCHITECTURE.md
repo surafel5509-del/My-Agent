@@ -1,0 +1,103 @@
+# Architecture
+
+## Layers
+
+```
+ui/            Activities + XML views (ViewBinding). No business logic.
+agent/         AssistantController (app-scoped state machine), AgentEngine (tool loop),
+               SystemPrompts, AgentEvent stream.
+ai/            Provider/ModelCatalog models, EdgeClient (SSE + JSON), SseParser, free-model rules.
+data/remote/   SupabaseConfig, SupabaseAuth (GoTrue), SessionStore, Http (OkHttp + kotlinx JSON).
+data/local/    Room: conversations, messages, action_logs.
+data/repo/     ConversationRepository (local-first), CloudRepository (PostgREST mirror),
+               ModelRepository (10-minute cache), AccountSync (restore settings/history).
+phone/         ToolRuntime allowlist, ToolDefinition/Schemas/ToolValidator,
+               PhoneActionManager, ScreenController, action modules, Permissions.
+service/       ScreenAccessService (AccessibilityService), FloatingAssistantService (overlay).
+voice/         SpeechInput (STT + language probing), SpeechOutput (TTS).
+core/          Prefs, AppError taxonomy, Log (redacting), ServiceLocator.
+```
+
+Design decisions worth knowing:
+
+* **No Compose** — the target is an Android 8 phone; XML views + ViewBinding have lower
+  memory/startup cost and avoid the Compose runtime on API 26.
+* **No DI framework** — `ServiceLocator` builds the handful of singletons once; no
+  reflection graph at startup.
+* **No wrapper jar committed** — CI uses the Gradle distribution directly
+  (`gradle/actions/setup-gradle`), which keeps the repo free of binaries.
+* **Local-first storage** — Room is the source of truth for the UI; Supabase is a
+  best-effort mirror, so the app still shows history offline.
+
+## The agent loop
+
+`AgentEngine.run()` implements:
+
+```
+system prompt (language, honesty rules, tools, screen context)
++ last N history messages
++ user message
+        │
+        ▼
+EdgeClient.stream() ──► ai-chat ──► provider (SSE)
+        │                                   │
+        │◄──────── text deltas ─────────────┘
+        │◄──── tool_calls (final event) ────┘
+        ▼
+no tool calls? ──► Completed(text)
+        │
+        ▼
+for each tool call:
+   find() in allowlist ──► unknown? return "not available" to model
+   ToolValidator.validate() ──► invalid args? return error to model
+   sensitive? ──► emit AwaitingConfirmation, wait for user tap
+   execute() ──► ToolResult(success, verified message)
+   append role=tool message with SUCCESS/FAILED
+        │
+        └──► loop (max 5 steps) ──► final explanation
+```
+
+Tool output is what the model sees, so the model cannot claim success that did not
+happen: failed and declined results are explicit `FAILED:` / `USER DECLINED:` strings.
+
+## Adding a phone tool
+
+1. Add a `ToolDefinition` in the relevant `phone/actions/*Tools.kt` file:
+   * JSON schema via `Schemas.*`
+   * `risk = RiskLevel.SAFE` or `SENSITIVE` (SENSITIVE forces confirmation)
+   * `summarize` for the confirmation sentence
+   * `execute` returning `ToolResult` — verify the effect and report honestly
+2. Register it in `PhoneActionManager.tools`.
+3. Add a Robolectric/JVM test for validation and a case in `ToolValidatorTest` if the
+   schema is interesting.
+
+Nothing else is needed: the tool appears in `specs()` for the model and in the audit log.
+
+## Error taxonomy
+
+`ErrorKind` drives UI recovery buttons:
+
+| kind | UI action |
+| --- | --- |
+| `NETWORK`, `TIMEOUT` | retry |
+| `AUTH` | sign in again |
+| `RATE_LIMIT`, `MODEL_UNAVAILABLE` | open the model picker |
+| `CONFIG` | open settings (explains which secret is missing) |
+| `PERMISSION`, `UNSUPPORTED` | open the relevant settings page |
+| `CANCELLED` | silent |
+
+Edge Functions return `{ "error": { "kind", "message", "detail" } }` so the client maps
+provider failures without parsing vendor strings.
+
+## Streaming details
+
+* The Android client reads SSE line by line and cancels the OkHttp call when the coroutine
+  is cancelled (Stop button) or the bubble is dismissed.
+* `ai-chat` forwards content deltas immediately and accumulates `tool_calls` fragments,
+  emitting them once at the end, so tool execution is never half-parsed.
+* Tool-deciding turns and plain chat turns use the same streaming path.
+
+## Extending to new providers
+
+Add the provider id to `Provider`, the upstream URL map in `ai-chat`, and the catalog
+normaliser in `ai-models`. The client already treats catalogs generically.

@@ -71,7 +71,7 @@ class AgentEngineTest {
 
     private class ScriptedGateway(private val responses: MutableList<ChatResponse>) : AiGateway {
         val requests = mutableListOf<ChatRequest>()
-        override suspend fun stream(request: ChatRequest, onDelta: (String) -> Unit): ChatResponse {
+        override suspend fun stream(request: ChatRequest, onDelta: suspend (String) -> Unit): ChatResponse {
             requests.add(request)
             val response = responses.removeAt(0)
             response.content?.let(onDelta)
@@ -194,7 +194,7 @@ class AgentEngineTest {
     fun `gateway errors surface as a failed event`() = runBlocking {
         val runtime = FakeRuntime(emptyList())
         val gateway = object : AiGateway {
-            override suspend fun stream(request: ChatRequest, onDelta: (String) -> Unit): ChatResponse {
+            override suspend fun stream(request: ChatRequest, onDelta: suspend (String) -> Unit): ChatResponse {
                 throw AppException(appError(ErrorKind.RATE_LIMIT, "slow down"))
             }
         }

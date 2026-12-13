@@ -75,6 +75,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        lifecycleScope.launch { com.myaiphone.data.repo.AccountSync.syncIfNeeded() }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { controller.state.collect { render(it) } }
@@ -221,7 +222,7 @@ class MainActivity : AppCompatActivity() {
                 SpeechFailure.PERMISSION -> getString(R.string.mic_permission_needed)
                 SpeechFailure.NETWORK -> getString(R.string.error_network)
                 SpeechFailure.NO_MATCH -> getString(R.string.speech_error, getString(R.string.speech_unavailable))
-                SpeechFailure.CANCELLED -> return@onFailure
+                SpeechFailure.CANCELLED -> ""
                 else -> getString(R.string.error_generic)
             }
             snack(message)

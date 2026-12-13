@@ -35,7 +35,7 @@ data class AuthUser(
             ?: userMetadata?.get("name")?.jsonPrimitive?.contentOrNull
 }
 
-private typealias HeaderPairs = List<Pair<String, String>>
+private typealias HeaderList = List<Pair<String, String>>
 
 @Serializable
 private data class AuthResponse(
@@ -86,12 +86,12 @@ class SupabaseAuth(
             exec(
                 Request.Builder()
                     .url("${config.authBase}/signup")
-                    .post(payload.toString().toRequestBody(JSON))
+                    .post(payload.toString().toRequestBody(Http.JSON_MEDIA))
                     .headers(anonHeaders())
                     .build()
             ).use { resp ->
                 val body = resp.bodyString()
-                if (!resp.isSuccessful) throw httpError(resp.code, body)
+                if (!resp.isSuccessful) throw AppException(httpError(resp.code, body))
                 val parsed = parseAuth(body)
                 val session = parsed?.toSession()
                 if (session != null) {
@@ -112,7 +112,7 @@ class SupabaseAuth(
         exec(
             Request.Builder()
                 .url("${config.authBase}/token?grant_type=password")
-                .post(payload.toString().toRequestBody(JSON))
+                .post(payload.toString().toRequestBody(Http.JSON_MEDIA))
                 .headers(anonHeaders())
                 .build()
         ).use { resp ->
@@ -136,7 +136,7 @@ class SupabaseAuth(
                 exec(
                     Request.Builder()
                         .url("${config.authBase}/token?grant_type=refresh_token")
-                        .post(payload.toString().toRequestBody(JSON))
+                        .post(payload.toString().toRequestBody(Http.JSON_MEDIA))
                         .headers(anonHeaders())
                         .build()
                 ).use { resp ->
@@ -189,12 +189,12 @@ class SupabaseAuth(
         exec(
             Request.Builder()
                 .url("${config.authBase}/user")
-                .put(payload.toString().toRequestBody(JSON))
+                .put(payload.toString().toRequestBody(Http.JSON_MEDIA))
                 .headers(authHeaders(token))
                 .build()
         ).use { resp ->
             val body = resp.bodyString()
-            if (!resp.isSuccessful) throw httpError(resp.code, body)
+            if (!resp.isSuccessful) throw AppException(httpError(resp.code, body))
         }
     }
 
@@ -204,13 +204,13 @@ class SupabaseAuth(
         exec(
             Request.Builder()
                 .url("${config.authBase}/recover")
-                .post(payload.toString().toRequestBody(JSON))
+                .post(payload.toString().toRequestBody(Http.JSON_MEDIA))
                 .headers(anonHeaders())
                 .build()
         ).use { resp ->
             val body = resp.bodyString()
             // GoTrue returns 200 even for unknown emails; surface real failures only.
-            if (!resp.isSuccessful && resp.code != 404) throw httpError(resp.code, body)
+            if (!resp.isSuccessful && resp.code != 404) throw AppException(httpError(resp.code, body))
         }
     }
 
@@ -232,20 +232,20 @@ class SupabaseAuth(
 
     // ---- internals ----
 
-    private fun anonHeaders(): HeaderPairs = HeaderPairs(
+    private fun anonHeaders(): HeaderList = listOf(
         "apikey" to config.anonKey,
         "Content-Type" to "application/json",
         "Accept" to "application/json"
     )
 
-    private fun authHeaders(token: String): HeaderPairs = HeaderPairs(
+    private fun authHeaders(token: String): HeaderList = listOf(
         "apikey" to config.anonKey,
         "Authorization" to "Bearer $token",
         "Content-Type" to "application/json",
         "Accept" to "application/json"
     )
 
-    private fun Request.Builder.headers(pairs: HeaderPairs): Request.Builder {
+    private fun Request.Builder.headers(pairs: HeaderList): Request.Builder {
         pairs.forEach { (k, v) -> addHeader(k, v) }
         return this
     }

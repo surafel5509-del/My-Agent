@@ -12,7 +12,7 @@ import kotlinx.serialization.json.buildJsonObject
  */
 object Schemas {
 
-    fun obj(required: List<String> = emptyList(), props: Map<String, JsonObject>): JsonObject =
+    fun obj(required: List<String> = emptyList(), props: Map<String, JsonObject> = emptyMap()): JsonObject =
         buildJsonObject {
             put("type", JsonPrimitive("object"))
             put("properties", JsonObject(props))

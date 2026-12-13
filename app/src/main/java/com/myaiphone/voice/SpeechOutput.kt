@@ -26,11 +26,11 @@ class SpeechOutput(private val context: Context) {
 
     fun init() {
         if (tts != null) return
-        tts = TextToSpeech(context.applicationContext) { status ->
+        val listener = TextToSpeech.OnInitListener { status ->
             ready = status == TextToSpeech.SUCCESS
             if (!ready) {
                 onUnavailable?.invoke(true)
-                return@TextToSpeech
+                return@OnInitListener
             }
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) = onSpeakingChanged?.invoke(true)
@@ -43,6 +43,7 @@ class SpeechOutput(private val context: Context) {
                 speak(it.text, it.language)
             }
         }
+        tts = TextToSpeech(context.applicationContext, listener)
     }
 
     fun speak(text: String, languageTag: String? = null) {

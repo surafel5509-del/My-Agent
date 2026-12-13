@@ -150,6 +150,7 @@ class AssistantController {
         Prefs.setProvider(model.provider.ifBlank { _state.value.provider.id })
         Prefs.setModel(model.id, model.displayName)
         _state.update { it.copy(provider = Provider.fromId(model.provider), error = null) }
+        scope.launch(Dispatchers.IO) { runCatching { com.myaiphone.data.repo.AccountSync.pushLocalSettings() } }
     }
 
     fun currentModelId(): String? = Prefs.modelId()

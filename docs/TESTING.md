@@ -1,0 +1,75 @@
+# Testing status
+
+This document is deliberately blunt about what has been executed and what has not.
+
+## Automated, runs on every push (GitHub Actions)
+
+| Check | Result |
+| --- | --- |
+| `gradle :app:testDebugUnitTest` | runs all JVM tests below |
+| `gradle :app:assembleDebug` | produces installable debug APK |
+| `gradle :app:assembleRelease` | R8/minified release APK |
+| `aapt2 dump badging` | asserts package id, minSdk 26, targetSdk 34, permissions |
+| `apksigner verify` | signature check on both APKs |
+| Artifacts | `my-ai-phone-apk` (debug + release), `build-log`, test report |
+
+### Unit tests
+
+| Test class | What it proves |
+| --- | --- |
+| `FreeModelFilterTest` | free detection uses pricing only; missing metadata is "unknown", never free; Groq's unavailable verification yields no free models; preferred/tool/context selection order |
+| `ToolValidatorTest` | required/unknown/typed/enum/range argument validation for tools |
+| `AgentEngineTest` | tool-call loop, tool-result feedback, sensitive-action confirmation + denial, unknown tool rejection (`run_shell` is refused), invalid-argument rejection, gateway error surfacing, tools omitted when disabled |
+| `SseParserTest` | delta/done/[DONE]/comments/malformed-chunk handling, tool_calls in final event, catalog JSON contract |
+| `PrefsTest` (Robolectric **SDK 26**) | defaults, persistence of provider/model across restarts, `clearAll` preserves theme/language/onboarding, permission helpers on API 26 |
+| `PrefsApi27Test` (Robolectric **SDK 27**) | settings layer on Android 8.1 |
+
+Robolectric runs the real Android framework classes on the JVM at API 26/27, so these
+tests exercise Android-8-specific code paths (permission helpers, Build checks) without a
+device.
+
+## Manually verifiable in the published APK
+
+These flows are implemented and compile/ship, but their behaviour depends on the phone,
+the installed Google speech service and the AI provider account — so treat the checklist
+as "to be run on your device":
+
+| # | Flow | Where |
+| --- | --- | --- |
+| 1 | Install on Android 8, launch | APK from CI |
+| 2 | Sign up, verify email, sign in, sign out | Login/Register/Settings |
+| 3 | Load OpenRouter models (needs network; no key needed for the catalog) | Model picker |
+| 4 | Load Groq models (needs `GROQ_API_KEY` secret) | Model picker |
+| 5 | FREE MODELS button | Chat toolbar / Settings |
+| 6 | Send a message and stream a reply (needs provider secret) | Chat |
+| 7 | Provider/model saved after killing the app | Prefs/Room |
+| 8 | English voice input | Mic button |
+| 9 | Amharic voice input | Mic + Settings → voice language |
+| 10 | Floating bubble over another app | Settings → floating assistant |
+| 11 | Voice command while another app is open | Bubble mic |
+| 12 | Read screen text | "what's on my screen?" |
+| 13 | Tap a UI element | "tap Send" |
+| 14 | Verify an action result | action history |
+| 15 | Confirm dialog for sensitive actions | "call …" |
+| 16 | Dark/light/system theme | Settings |
+| 17 | Missing permission handling | revoke mic/overlay |
+| 18 | Network failure handling | airplane mode |
+| 19 | Restart + background recovery | kill app, relaunch |
+| 20 | Error paths (rate limit, bad key) | provider dashboard |
+
+## Not implemented / not claimed
+
+* No screenshots or visual screen understanding (no MediaProjection flow).
+* No hidden/always-listening audio.
+* No instrumented UI tests (Espresso) in this build.
+* No iOS/web client.
+
+## Reproducing a CI failure locally
+
+```bash
+gradle :app:testDebugUnitTest --info          # unit tests + stack traces
+gradle :app:assembleDebug --stacktrace        # compile errors
+```
+
+The CI "Report diagnostics" step publishes compiler output as a check-run annotation, so
+failures are readable from the Actions summary even without raw logs.

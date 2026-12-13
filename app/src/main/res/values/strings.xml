@@ -40,6 +40,7 @@
     <string name="have_account">Already have an account? Sign in</string>
     <string name="reset_password">Reset password</string>
     <string name="send_reset_link">Send reset link</string>
+    <string name="check_email_verify_title">Verify your email</string>
     <string name="check_email_verify">We sent a verification link to %1$s. Verify your email, then sign in.</string>
     <string name="check_email_reset">If an account exists for %1$s, a password reset link is on the way.</string>
     <string name="welcome_back">Welcome back</string>

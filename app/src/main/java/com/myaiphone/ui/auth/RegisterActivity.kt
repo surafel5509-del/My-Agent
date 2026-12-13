@@ -53,7 +53,7 @@ class RegisterActivity : AppCompatActivity() {
                         setLoading(false)
                         Prefs.setLastEmail(email)
                         MaterialAlertDialogBuilder(this@RegisterActivity)
-                            .setTitle(R.string.check_email_verify)
+                            .setTitle(R.string.check_email_verify_title)
                             .setMessage(getString(R.string.check_email_verify, outcome.email))
                             .setPositiveButton(R.string.ok) { _, _ -> finish() }
                             .show()
