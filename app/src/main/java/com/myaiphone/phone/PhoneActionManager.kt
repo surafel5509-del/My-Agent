@@ -15,11 +15,18 @@ import com.myaiphone.phone.actions.SoundTools
 import com.myaiphone.phone.actions.TimeTools
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import java.util.UUID
+
+interface ToolRuntime {
+    fun specs(): List<ToolSpec>
+    fun find(name: String): ToolDefinition?
+    fun describe(name: String, args: JsonObject): String
+    suspend fun execute(
+        name: String,
+        args: JsonObject,
+        confirm: suspend (ToolDefinition, ToolArguments) -> Boolean
+    ): Execution
+}
 
 sealed class Validation {
     data class Valid(val args: ToolArguments) : Validation()
@@ -40,7 +47,7 @@ sealed class Execution {
 class PhoneActionManager(
     context: Context,
     private val actionLogDao: ActionLogDao? = null
-) {
+) : ToolRuntime {
     private val deps = ActionDeps(context.applicationContext)
 
     val tools: List<ToolDefinition> = buildList {
@@ -55,69 +62,38 @@ class PhoneActionManager(
 
     private val byName: Map<String, ToolDefinition> = tools.associateBy { it.name }
 
-    fun specs(): List<ToolSpec> = tools.map { ToolSpec(it.name, it.description, it.parameters) }
+    override fun specs(): List<ToolSpec> = tools.map { ToolSpec(it.name, it.description, it.parameters) }
 
-    fun find(name: String): ToolDefinition? = byName[name]
+    override fun find(name: String): ToolDefinition? = byName[name]
 
     fun isSensitive(name: String): Boolean = byName[name]?.risk == RiskLevel.SENSITIVE
 
-    fun describe(name: String, args: JsonObject): String =
+    override fun describe(name: String, args: JsonObject): String =
         byName[name]?.summarize?.invoke(ToolArguments(args)) ?: name
 
     // ---- validation ----
 
     fun validate(name: String, args: JsonObject): Validation {
         val def = byName[name] ?: return Validation.Invalid("Unknown tool \"$name\"")
-        val schema = def.parameters
-        val props = schema["properties"] as? JsonObject ?: JsonObject(emptyMap())
-        val required = (schema["required"] as? kotlinx.serialization.json.JsonArray)
-            ?.mapNotNull { it.jsonPrimitive.contentOrNullSafe() } ?: emptyList()
-
-        for (key in required) {
-            if (!args.containsKey(key)) return Validation.Invalid("Missing required argument \"$key\"")
-        }
-        for ((key, value) in args) {
-            val spec = props[key] as? JsonObject
-                ?: return Validation.Invalid("Unexpected argument \"$key\" for $name")
-            val prim = value as? JsonPrimitive
-                ?: return Validation.Invalid("Argument \"$key\" must be a simple value")
-            val type = (spec["type"] as? JsonPrimitive)?.content
-            val ok = when (type) {
-                "string" -> prim.isString
-                "integer" -> !prim.isString && prim.intOrNull != null
-                "number" -> !prim.isString && prim.doubleOrNull != null
-                "boolean" -> !prim.isString && prim.booleanOrNull != null
-                else -> true
-            }
-            if (!ok) return Validation.Invalid("Argument \"$key\" must be of type $type")
-
-            val enumValues = (spec["enum"] as? kotlinx.serialization.json.JsonArray)
-                ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNullSafe() }
-            if (!enumValues.isNullOrEmpty() && prim.isString && prim.content !in enumValues) {
-                return Validation.Invalid("\"$key\" must be one of ${enumValues.joinToString()}")
-            }
-            if (type == "integer") {
-                val v = prim.intOrNull ?: 0
-                val min = (spec["minimum"] as? JsonPrimitive)?.intOrNull
-                val max = (spec["maximum"] as? JsonPrimitive)?.intOrNull
-                if (min != null && v < min) return Validation.Invalid("\"$key\" must be >= $min")
-                if (max != null && v > max) return Validation.Invalid("\"$key\" must be <= $max")
-            }
-        }
-        return Validation.Valid(ToolArguments(args))
+        return ToolValidator.validate(def, args)
     }
 
     // ---- execution ----
 
-    suspend fun execute(
+    override suspend fun execute(
         name: String,
         args: JsonObject,
-        conversationId: String? = null,
-        riskLevel: String? = null,
+        confirm: suspend (ToolDefinition, ToolArguments) -> Boolean
+    ): Execution = executeTool(name, args, null, confirm)
+
+    suspend fun executeTool(
+        name: String,
+        args: JsonObject,
+        conversationId: String?,
         confirm: suspend (ToolDefinition, ToolArguments) -> Boolean
     ): Execution {
         val def = byName[name] ?: return Execution.Rejected("Tool \"$name\" is not in the allowlist")
-        val validated = validate(name, args)
+        val validated = ToolValidator.validate(def, args)
         if (validated is Validation.Invalid) {
             return Execution.Rejected(validated.reason)
         }
@@ -166,5 +142,4 @@ class PhoneActionManager(
         }.onFailure { Log.w("Could not persist action log", it) }
     }
 
-    private fun JsonPrimitive.contentOrNullSafe(): String? = runCatching { content }.getOrNull()
 }

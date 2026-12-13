@@ -44,7 +44,8 @@ class CloudRepository(
     }
 
     suspend fun deleteAllConversations() {
-        request("DELETE", "conversations?user_id=not.is.null")
+        val userId = auth.currentSession()?.userId ?: return
+        request("DELETE", "conversations?user_id=eq.${enc(userId)}")
     }
 
     suspend fun syncConversation(conversation: ConversationEntity, messages: List<MessageEntity>) {
@@ -53,7 +54,7 @@ class CloudRepository(
     }
 
     private suspend fun upsert(table: String, body: JsonObject) = withContext(Dispatchers.IO) {
-        request("POST", table, body.toString())
+        request("POST", "$table?on_conflict=id", body.toString())
     }
 
     private suspend fun request(method: String, path: String, body: String? = null) {
@@ -104,13 +105,16 @@ class CloudRepository(
 
     private fun enc(value: String): String = java.net.URLEncoder.encode(value, "UTF-8")
 
+    private fun iso(epochMillis: Long): String =
+        java.time.Instant.ofEpochMilli(epochMillis).toString()
+
     private fun ConversationEntity.toJson() = buildJsonObject {
         put("id", id)
         put("title", title)
         put("provider", provider)
         put("model_id", modelId)
-        put("created_at", createdAt)
-        put("updated_at", updatedAt)
+        put("created_at", iso(createdAt))
+        put("updated_at", iso(updatedAt))
     }
 
     private fun MessageEntity.toJson() = buildJsonObject {
@@ -118,20 +122,22 @@ class CloudRepository(
         put("conversation_id", conversationId)
         put("role", role.lowercase())
         put("content", content)
-        put("tool_calls", toolCallsJson)
-        put("action_summary", actionSummary)
+        if (actionSummary != null) put("action_summary", actionSummary)
         put("failed", failed)
-        put("created_at", createdAt)
+        put("created_at", iso(createdAt))
     }
 
     private fun ActionLogEntity.toJson() = buildJsonObject {
         put("id", id)
         put("conversation_id", conversationId)
         put("tool_name", toolName)
-        put("arguments", argumentsJson)
+        put("arguments", parseJsonOrNull(argumentsJson) ?: buildJsonObject { })
         put("result_summary", resultSummary)
         put("success", success)
         put("risk_level", riskLevel)
-        put("created_at", createdAt)
+        put("created_at", iso(createdAt))
     }
+
+    private fun parseJsonOrNull(raw: String): kotlinx.serialization.json.JsonElement? =
+        runCatching { Json.parseToJsonElement(raw) }.getOrNull()
 }

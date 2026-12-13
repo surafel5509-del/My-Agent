@@ -11,7 +11,7 @@ import com.myaiphone.core.ErrorKind
 import com.myaiphone.core.Log
 import com.myaiphone.core.appError
 import com.myaiphone.phone.Execution
-import com.myaiphone.phone.PhoneActionManager
+import com.myaiphone.phone.ToolRuntime
 import com.myaiphone.phone.ScreenSnapshot
 import com.myaiphone.phone.ToolArguments
 import com.myaiphone.phone.ToolDefinition
@@ -45,7 +45,7 @@ data class AgentConfig(
  */
 class AgentEngine(
     private val gateway: AiGateway,
-    private val tools: PhoneActionManager
+    private val tools: ToolRuntime
 ) {
 
     suspend fun run(

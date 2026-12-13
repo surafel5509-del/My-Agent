@@ -70,6 +70,6 @@
             android:fontFamily="monospace"
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="10sp"
-            tools:text="{\"enabled\":true}" />
+            tools:text='{"enabled":true}' />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
