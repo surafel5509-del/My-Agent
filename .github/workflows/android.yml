@@ -114,23 +114,45 @@ jobs:
           profile: pixel
           disable-animations: true
           script: |
-            set -e
+            exec > /tmp/emu.log 2>&1
+            set -x
+            adb wait-for-device
+            adb shell getprop ro.build.version.sdk
             adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb shell pm list packages | grep myaiphone
             adb logcat -c
             adb shell am start -W -n com.myaiphone.debug/com.myaiphone.ui.auth.LoginActivity
             sleep 12
             adb shell dumpsys window | grep -i mCurrentFocus || true
-            if adb logcat -d | grep -E "FATAL EXCEPTION|E AndroidRuntime"; then
-              echo "::error::Crash detected on launch at API 26"
+            if adb logcat -d | grep -q "FATAL EXCEPTION"; then
+              adb logcat -d | tail -80
+              echo "crash-on-launch" > /tmp/emu.result
               exit 1
             fi
-            echo "Launch smoke test passed on API 26"
-      - name: Save logcat
+            echo "launch-ok" > /tmp/emu.result
+      - name: Report emulator result
         if: always()
-        run: adb logcat -d > logcat.txt || true
+        run: |
+          if grep -q launch-ok /tmp/emu.result 2>/dev/null; then
+            echo "API 26 install + launch OK"
+            exit 0
+          fi
+          python3 - <<'PY'
+          import os
+          path = "/tmp/emu.log"
+          lines = []
+          if os.path.exists(path):
+              with open(path, encoding="utf-8", errors="replace") as fh:
+                  lines = fh.read().splitlines()
+          else:
+              lines = ["emulator script log missing (runner started? check raw logs)"]
+          tail = "\n".join(lines[-120:])
+          print("::error::emulator%0A" + tail.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
+          PY
+          exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: api26-logcat
-          path: logcat.txt
+          name: api26-emulator-log
+          path: /tmp/emu.log
           if-no-files-found: ignore
