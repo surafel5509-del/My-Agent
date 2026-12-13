@@ -2,6 +2,15 @@
 
 This document is deliberately blunt about what has been executed and what has not.
 
+## Last verified CI run
+
+| Item | Value |
+| --- | --- |
+| Workflow run | `49156806978` — **success** |
+| Commit | `1b7994f` (branch `arena/4bc5f5e5-my-agent`) |
+| JVM tests | 92 tests across 16 classes, all passing |
+| Artifacts | `my-ai-phone-apk` (9,059,055 B, debug + release), `build-log` |
+
 ## Automated, runs on every push (GitHub Actions)
 
 | Check | Result |
