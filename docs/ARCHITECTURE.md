@@ -128,3 +128,38 @@ provider failures without parsing vendor strings.
 
 Add the provider id to `Provider`, the upstream URL map in `ai-chat`, and the catalog
 normaliser in `ai-models`. The client already treats catalogs generically.
+
+## Agent Mode layer (autonomous tasks)
+
+```
+ui/agent/AgentActivity ── observes ──► AgentTaskRunner.state (StateFlow)
+                                            │
+        ┌───────────────────────────────────┼────────────────────────────┐
+        ▼                                   ▼                            ▼
+  AgentPlanner (LLM)                 AgentEngine (per step)      AgentRepository
+  JSON plan + fallback               tool loop + confirm gate    tasks/steps/approvals/
+        │                                   │                    logs/memory/integrations
+        ▼                                   ▼                            │
+  agent/plan/* pure logic        CompositeToolRuntime                   ▼
+  (approval, safety, retry,      ├─ PhoneActionManager (allowlist)   Supabase PostgREST
+   idempotency)                  └─ MCP tools ─► McpClient ─► Edge Function `agent-mcp`
+                                                                  └─► Composio MCP (GitHub, Gmail)
+```
+
+Why this shape:
+
+* **One step = one AgentEngine run.** The existing v2 loop already handles tool choice,
+  validation, confirmation, retries and honest reporting. Wrapping it per step means
+  Agent Mode inherits all of that instead of re-implementing it, and each step has its
+  own verifiable output.
+* **Pure-logic modules are separate from Android.** `agent/plan/*` has no Context, so
+  planning, permission levels, prompt fencing, retry and idempotency are unit-tested on
+  the JVM.
+* **Durability lives in Supabase, not in memory.** Steps are written before the next
+  one starts, so `Resume last` can continue after the app is killed. The runner never
+  runs work in the background: when the process dies, the task is simply resumable.
+* **The device never holds the Composio key.** It stores only its own MCP URL (a
+  user-scoped value) and calls the Edge Function with the user JWT; the function
+  allowlists MCP hosts, derives the user from the JWT and rate-limits per user.
+* **External text is data.** Step outputs from GitHub/Gmail are fenced before they are
+  put back into the model's context for the next step.

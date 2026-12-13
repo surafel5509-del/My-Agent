@@ -3,6 +3,7 @@ package com.myaiphone.agent.plan
 import com.myaiphone.agent.AgentConfig
 import com.myaiphone.agent.AiGateway
 import com.myaiphone.ai.ChatRequest
+import com.myaiphone.ai.ChatResponse
 import com.myaiphone.ai.Provider
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -14,10 +15,14 @@ class AgentPlannerTest {
 
     private class FakeGateway(private val reply: String, private val fail: Boolean = false) : AiGateway {
         var lastRequest: ChatRequest? = null
-        override suspend fun stream(request: ChatRequest, onDelta: suspend (String) -> Unit) {
+        override suspend fun stream(
+            request: ChatRequest,
+            onDelta: suspend (String) -> Unit
+        ): ChatResponse {
             lastRequest = request
             if (fail) throw IllegalStateException("gateway down")
             reply.chunked(7).forEach { onDelta(it) }
+            return ChatResponse(content = reply)
         }
     }
 

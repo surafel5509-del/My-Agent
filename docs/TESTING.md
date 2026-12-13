@@ -26,6 +26,13 @@ This document is deliberately blunt about what has been executed and what has no
 | `KeyRulesTest` | sanitisation of pasted keys, minimum length, inner-space rejection, advisory prefix check, masking (keys are never shown in full) |
 | `PrefsTest` (Robolectric **SDK 26**) | defaults, persistence of provider/model across restarts, `clearAll` preserves theme/language/onboarding, permission helpers on API 26 |
 | `PrefsApi27Test` (Robolectric **SDK 27**) | settings layer on Android 8.1 |
+| `ApprovalPolicyTest` | Composio tool names map to level 1/2/3; destructive/read-only annotations override heuristics; unknown tools fail safe at level 2 |
+| `PromptSafetyTest` | external text is fenced, a closing tag inside content cannot escape the fence, truncation, injection markers, secret redaction |
+| `RetryPolicyTest` | only transient failures retry, backoff grows and caps, attempts are bounded |
+| `IdempotencyTest` | stable keys per task/step/tool/arguments, whitespace-insensitive, bounded length |
+| `AgentPlannerTest` | JSON plan parsing (plain, fenced, nested), step cap, title filtering, deterministic fallback on prose or gateway failure |
+| `McpSchemaTest` | MCP JSON-schema validation: required keys, null-as-missing, primitive/array types, enums, open vs closed objects |
+| `CompositeToolRuntimeTest` | phone tools keep their path; level 1 runs without asking; level 2/3 block on approval and never execute on rejection; allowlist rejects unknown tools; schema errors reject before execution |
 
 Robolectric runs the real Android framework classes on the JVM at API 26/27, so these
 tests exercise Android-8-specific code paths (permission helpers, Build checks) without a
@@ -91,3 +98,30 @@ gradle :app:assembleDebug --stacktrace        # compile errors
 
 The CI "Report diagnostics" step publishes compiler output as a check-run annotation, so
 failures are readable from the Actions summary even without raw logs.
+
+## Agent Mode: the sixteen requested cases
+
+Status legend: **executed** = a CI/JVM run actually ran it; **manual** = needs a device
+and/or your Composio account; **not run** = deliberately not claimed.
+
+| # | Case | How | Status |
+| --- | --- | --- | --- |
+| 1 | Level 1 read tool runs without approval | `CompositeToolRuntimeTest` | executed |
+| 2 | Level 2 modify tool asks first | `CompositeToolRuntimeTest`, `ApprovalPolicyTest` | executed |
+| 3 | Level 3 irreversible tool requires explicit approval | `CompositeToolRuntimeTest` (send email) | executed |
+| 4 | Rejected approval means the tool never runs | `CompositeToolRuntimeTest` | executed |
+| 5 | Unknown tool name is rejected by the allowlist | `CompositeToolRuntimeTest` | executed |
+| 6 | Invalid arguments are rejected before execution | `McpSchemaTest`, `CompositeToolRuntimeTest` | executed |
+| 7 | Prompt injection cannot escape the data fence | `PromptSafetyTest` | executed |
+| 8 | Secrets are redacted from logs/activity | `PromptSafetyTest` | executed |
+| 9 | Retry only for transient failures, bounded attempts | `RetryPolicyTest` | executed |
+| 10 | Idempotency key is stable across retries | `IdempotencyTest` | executed |
+| 11 | Planner falls back instead of running without a plan | `AgentPlannerTest` | executed |
+| 12 | Step cap and empty-title filtering | `AgentPlannerTest` | executed |
+| 13 | Task status reflects partial vs complete | `AgentTaskRunner` report builder (covered by code review; no pure unit test yet) | not run |
+| 14 | Pause/cancel persist and do not continue work | Device behaviour; needs an interactive run | manual |
+| 15 | Resume after app restart continues from the first unfinished step | Device behaviour + Supabase rows | manual |
+| 16 | Real GitHub/Gmail tool call through Composio | Requires your MCP URL and a deployed `agent-mcp` | manual |
+
+Cases 14–16 are the ones that need a phone and your Composio account; they are not
+claimed as passing.

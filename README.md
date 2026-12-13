@@ -171,3 +171,23 @@ docs/                      build, backend, permissions, privacy, testing, archit
 ## Version
 
 `1.0.0` — see the build badge in Actions for the current CI status of this branch.
+
+## Agent Mode (autonomous tasks)
+
+The assistant can now run a whole objective on its own: it plans the work, executes one
+verified step at a time, asks before anything that changes your data, and reports
+exactly what happened.
+
+| Capability | State |
+| --- | --- |
+| Planning, step execution, pause/resume/cancel, durable step storage | Implemented (`agent/AgentTaskRunner.kt`) |
+| Three permission levels with a real approval card and audit rows | Implemented (`agent/plan/ApprovalPolicy.kt`) |
+| GitHub + Gmail via Composio MCP (the only two integrations) | Implemented; needs `agent-mcp` deployed and your MCP URL |
+| Prompt-injection fencing and secret redaction | Implemented (`agent/plan/PromptSafety.kt`) |
+| Agent tables + owner-only RLS | Written (`supabase/migrations/0002_agent.sql`); **not applied yet** |
+| MCP proxy Edge Function holding `COMPOSIO_API_KEY` | Written (`supabase/functions/agent-mcp`); **not deployed yet** |
+
+Open **Agent Mode** from the toolbar to plan a task, watch the live activity feed,
+approve level 2/3 actions, connect GitHub/Gmail and resume saved tasks. See
+[docs/AGENT.md](docs/AGENT.md) for the operator guide, the honest status table, and
+example objectives to try.

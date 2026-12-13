@@ -143,3 +143,43 @@ what is missing.
   error and you can restore the project from the dashboard.
 * Rotate provider keys by updating the secret — no app rebuild needed.
 * To wipe all data: Dashboard → Table editor, or delete the project.
+
+## Agent Mode backend (migration `0002_agent.sql` + `agent-mcp`)
+
+Two pieces are required for autonomous tasks:
+
+1. **Database** — [`supabase/migrations/0002_agent.sql`](../supabase/migrations/0002_agent.sql)
+   creates `agent_projects`, `agent_tasks`, `agent_task_steps`, `agent_approvals`,
+   `agent_execution_logs`, `agent_memory` and `connected_integrations`. All seven have
+   RLS enabled with owner-only `select/insert/update/delete` policies keyed on
+   `auth.uid()`, plus an extra owner check on step writes.
+2. **Edge Function** — [`supabase/functions/agent-mcp/index.ts`](../supabase/functions/agent-mcp/index.ts)
+   is a small MCP client (Streamable HTTP, protocol `2025-06-18`) that performs
+   `initialize` → `notifications/initialized` → `tools/list` → `tools/call` against a
+   per-user Composio MCP URL.
+
+```bash
+supabase db push                       # or paste the migration into the SQL editor
+supabase functions deploy agent-mcp    # verify_jwt stays on
+supabase secrets set COMPOSIO_API_KEY=…
+# optional
+supabase secrets set MCP_ALLOWED_HOSTS="mcp.composio.dev,composio.ai,composio.dev"
+supabase secrets set MCP_AUTH_SCHEME=x-api-key   # or `bearer`
+```
+
+Request contract (always `POST`, always with the user JWT):
+
+```jsonc
+{"action":"tools","server":"github","mcp_url":"https://…"}
+{"action":"call","server":"github","mcp_url":"https://…","tool":"GITHUB_GET_A_REPOSITORY","arguments":{…}}
+{"action":"ping","server":"gmail","mcp_url":"https://…"}
+```
+
+Responses: `{server, tools:[{name,title,description,input_schema}]}`,
+`{server, tool, is_error, text, structured}` and `{server, ok}`; failures are
+`{error:{kind, message, detail}}` with `kind` in
+`validation | auth | config | rate_limit | network | provider`.
+
+The function refuses any host outside the allowlist, caps tool arguments at 20 000
+characters, uses a 20 s timeout, and applies a per-user token bucket. Neither the
+Composio key nor the `service_role` key is ever sent to the app.
