@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:id="@+id/action_new_chat" android:title="@string/new_chat" android:icon="@drawable/ic_add" app:showAsAction="ifRoom" />
+    <item android:id="@+id/action_floating" android:title="@string/floating_assistant" app:showAsAction="never" />
+    <item android:id="@+id/action_history" android:title="@string/action_history" app:showAsAction="never" />
+    <item android:id="@+id/action_agent" android:title="@string/agent_mode" android:icon="@drawable/ic_sparkle" app:showAsAction="ifRoom" />
+    <item android:id="@+id/action_settings" android:title="@string/settings" android:icon="@drawable/ic_settings" app:showAsAction="always" />
+</menu>
