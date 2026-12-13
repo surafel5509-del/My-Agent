@@ -256,7 +256,7 @@ class MainActivity : Activity() {
 
         val scroll = ScrollView(this).apply { isFillViewport = true; overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS }
         val messages = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, UiKit.dp(this@MainActivity, 5f), 0, UiKit.dp(this@MainActivity, 6f)) }
-        scroll.addView(messages, ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        scroll.addView(messages, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         chatMessages = messages
         chatScroll = scroll
@@ -1167,7 +1167,7 @@ class MainActivity : Activity() {
     private fun scrollContainer(content: View): ScrollView = ScrollView(this).apply {
         isFillViewport = true
         overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-        addView(content, ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        addView(content, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
     private fun redactSecretsForExport(source: String): String {
