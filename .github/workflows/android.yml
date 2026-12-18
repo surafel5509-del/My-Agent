@@ -1,0 +1,161 @@
+name: Android CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_emulator:
+        description: "Run the API 26 emulator smoke test (slow)"
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    name: Build & test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build and unit-test
+        run: |
+          set -o pipefail
+          gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease \
+            --no-daemon --stacktrace --continue 2>&1 | tee build.log
+
+      # Compile/test failures are surfaced as one check-run annotation so the details
+      # can be read over the API even when raw logs are unavailable.
+      - name: Report diagnostics
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.parse
+          lines = []
+          try:
+              with open("build.log", encoding="utf-8", errors="replace") as fh:
+                  lines = fh.read().splitlines()
+          except FileNotFoundError:
+              lines = ["build.log missing"]
+          interesting = []
+          for i, line in enumerate(lines):
+              if "FAILED" in line and "Task" not in line:
+                  interesting.extend(lines[i:i + 6])
+              elif line.startswith("e: ") or "error:" in line or "FAILURE" in line:
+                  interesting.append(line)
+          tail = lines[-200:]
+          text = "\n".join(interesting[:120] + ["---- tail ----"] + tail)
+          print("::error::" + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
+          PY
+
+      - name: Inspect APKs
+        run: |
+          for f in app/build/outputs/apk/*/*.apk; do
+            echo "== $f"; ls -lh "$f"
+            "${ANDROID_HOME}/build-tools/34.0.0/aapt2" dump badging "$f" | head -20 || true
+            "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --print-certs "$f" | head -6 || true
+          done
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: my-ai-phone-apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Upload build log and test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: |
+            build.log
+            app/build/reports/tests/testDebugUnitTest
+            app/build/test-results/testDebugUnitTest
+          if-no-files-found: ignore
+
+  emulator:
+    name: API 26 emulator smoke test
+    if: github.event_name == 'workflow_dispatch' && inputs.run_emulator
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: Assemble debug APK
+        run: gradle :app:assembleDebug --no-daemon
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Boot API 26 emulator, install and launch
+        run: |
+          exec > >(tee /tmp/emu.log) 2>&1
+          set -x
+          SDKROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKROOT="${SDKROOT:-/usr/local/lib/android/sdk}"
+          ls "$SDKROOT"
+          SDKM="$(ls "$SDKROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)"
+          AVDM="$(ls "$SDKROOT"/cmdline-tools/*/bin/avdmanager 2>/dev/null | head -1)"
+          "$SDKM" --licenses < /dev/null > /dev/null || true
+          "$SDKM" "platform-tools" "emulator" "system-images;android-26;google_apis;x86"
+          echo no | "$AVDM" create avd -n api26 -k "system-images;android-26;google_apis;x86" --abi x86 --force
+          "$SDKROOT/emulator/emulator" -list-avds
+          ls -la "$HOME/.android/avd" || true
+          ADB="$SDKROOT/platform-tools/adb"
+          export PATH="$SDKROOT/platform-tools:$SDKROOT/emulator:$PATH"
+          nohup "$SDKROOT/emulator/emulator" -avd api26 -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect > /tmp/emulator-out.log 2>&1 &
+          "$ADB" start-server
+          timeout 180 "$ADB" wait-for-device
+          timeout 540 bash -c 'until [ "$("$0" shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 5; done' "$ADB"
+          "$ADB" shell getprop ro.build.version.sdk
+          "$ADB" install -r app/build/outputs/apk/debug/app-debug.apk
+          "$ADB" shell pm list packages | grep myaiphone
+          "$ADB" logcat -c
+          "$ADB" shell am start -W -n com.myaiphone.debug/com.myaiphone.ui.auth.LoginActivity
+          sleep 15
+          "$ADB" shell dumpsys window | grep -i mCurrentFocus || true
+          "$ADB" logcat -d > /tmp/logcat.txt
+          if grep -q "FATAL EXCEPTION" /tmp/logcat.txt; then
+            echo crash-on-launch > /tmp/emu.result
+            exit 1
+          fi
+          echo launch-ok > /tmp/emu.result
+      - name: Report emulator result
+        if: always()
+        run: |
+          if grep -q launch-ok /tmp/emu.result 2>/dev/null; then
+            echo "API 26 install + launch OK"
+            exit 0
+          fi
+          python3 - <<'PY'
+          import os
+          parts = []
+          for path in ("/tmp/emu.log", "/tmp/emulator-out.log", "/tmp/logcat.txt"):
+              if os.path.exists(path):
+                  with open(path, encoding="utf-8", errors="replace") as fh:
+                      lines = fh.read().splitlines()
+                  parts.append("== " + path)
+                  parts.extend(lines[-45:])
+          text = "\n".join(parts) or "no diagnostics captured"
+          print("::error::emulator%0A" + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
+          PY
+          exit 1

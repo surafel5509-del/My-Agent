@@ -1,0 +1,14 @@
+.secrets/
+*.jks
+local.properties
+.gradle/
+build/
+*.iml
+.idea/
+
+# On-device model weights and native engine binaries are fetched, never committed.
+app/src/main/assets/models/*.cact
+app/src/main/assets/models/*.bin
+app/src/main/jniLibs/**/*.so
+ondevice-build.log
+apk-contents.txt
