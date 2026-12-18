@@ -159,9 +159,13 @@ class OfflineAssistantTest {
         )
         val assistant = assistant(FakeBrain(false, NeedleOutcome.Answer("", "raw")), FakeTools(emptyList()))
         val coerced = assistant.coerce(schema, mapOf("level" to "40", "on" to "true"))
-        assertEquals("40", coerced["level"].toString())
-        assertEquals("true", coerced["on"].toString())
-        assertFalse(coerced.toString().contains("\"40\""))
+        val level = coerced["level"] as kotlinx.serialization.json.JsonPrimitive
+        val flag = coerced["on"] as kotlinx.serialization.json.JsonPrimitive
+        assertEquals("40", level.content)
+        assertEquals("true", flag.content)
+        // Coercion (not concatenation): the values must stop being JSON strings.
+        assertFalse(level.isString)
+        assertFalse(flag.isString)
     }
 
     @Test
