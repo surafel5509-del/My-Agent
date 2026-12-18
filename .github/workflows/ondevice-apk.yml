@@ -162,6 +162,21 @@ jobs:
             fetch.log
           if-no-files-found: error
 
+      - name: Publish the bundle summary as annotations
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os
+          if not os.path.exists("bundle-report.txt"):
+              print("::warning::bundle-report.txt was not produced")
+              raise SystemExit(0)
+          with open("bundle-report.txt", encoding="utf-8", errors="replace") as fh:
+              for line in fh.read().splitlines():
+                  line = line.strip()
+                  if line:
+                      print("::notice::" + line.replace("%", "%25").replace("\r", "")[:900])
+          PY
+
       - name: Report failure details as an annotation
         if: failure()
         run: |
