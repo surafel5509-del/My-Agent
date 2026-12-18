@@ -158,6 +158,13 @@ class OfflineAssistantTest {
             props = mapOf("level" to Schemas.integer("brightness"), "on" to Schemas.boolean("enable"))
         )
         val assistant = assistant(FakeBrain(false, NeedleOutcome.Answer("", "raw")), FakeTools(emptyList()))
+        // Guard the fixture first: if the schema itself were wrong the coerce check below
+        // would be meaningless.
+        val declared = ((schema["properties"] as kotlinx.serialization.json.JsonObject)["level"]
+            as kotlinx.serialization.json.JsonObject)["type"]
+            .let { (it as kotlinx.serialization.json.JsonPrimitive).content }
+        assertEquals("schema must declare an integer, got: $schema", "integer", declared)
+
         val coerced = assistant.coerce(schema, mapOf("level" to "40", "on" to "true"))
         val level = coerced["level"] as kotlinx.serialization.json.JsonPrimitive
         val flag = coerced["on"] as kotlinx.serialization.json.JsonPrimitive

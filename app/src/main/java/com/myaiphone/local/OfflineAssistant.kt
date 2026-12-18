@@ -141,21 +141,22 @@ class OfflineAssistant(
     /** Needle returns arguments as strings; restore the types the schema declares. */
     fun coerce(schema: JsonObject, arguments: Map<String, String>): JsonObject {
         val properties = schema["properties"] as? JsonObject
-        return buildJsonObject {
-            arguments.forEach { (key, value) ->
-                val type = ((properties?.get(key) as? JsonObject)?.get("type") as? JsonPrimitive)?.contentOrNull
-                when (type) {
-                    "integer" -> value.toIntOrNull()?.let { put(key, it) } ?: put(key, value)
-                    "number" -> value.toDoubleOrNull()?.let { put(key, it) } ?: put(key, value)
-                    "boolean" -> when (value.lowercase()) {
-                        "true", "yes", "1" -> put(key, true)
-                        "false", "no", "0" -> put(key, false)
-                        else -> put(key, value)
-                    }
-                    else -> put(key, value)
-                }
+        val result = mutableMapOf<String, kotlinx.serialization.json.JsonElement>()
+        arguments.forEach { (key, raw) ->
+            val spec = properties?.get(key) as? JsonObject
+            val type = (spec?.get("type") as? JsonPrimitive)?.content
+            val text = raw.trim()
+            result[key] = when {
+                type == "integer" && text.toIntOrNull() != null ->
+                    JsonPrimitive(text.toInt())
+                type == "number" && text.toDoubleOrNull() != null ->
+                    JsonPrimitive(text.toDouble())
+                type == "boolean" && (text.equals("true", true) || text.equals("false", true)) ->
+                    JsonPrimitive(text.equals("true", true))
+                else -> JsonPrimitive(raw)
             }
         }
+        return JsonObject(result)
     }
 
     private sealed class MemoryIntent {
