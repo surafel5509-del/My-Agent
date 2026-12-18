@@ -96,15 +96,37 @@ adb shell run-as com.myaiphone.debug cp /data/local/tmp/needle3.cact files/model
 
 ## 4. What is verified, and what is not
 
+Verification runs (real CI evidence, not claims):
+
+| Run | What it proved |
+| --- | --- |
+| `50329497490` (Android CI) | 128 JVM tests + debug/release APKs pass with the on-device layer compiled in |
+| `50332107499` (on-device APK) | official `needle3.cact` downloaded from `Cactus-Compute/needle3`@`d6c7d6a2…`, **checksum `c9d915…0c38` matched**, engine manifest checksum matched, APK built with the model inside |
+| `50333537571` (on-device APK) | same, plus published annotations: `assets/models/needle3.cact` = 35,335,380 bytes inside `app-debug.apk`, `engine=static` |
+
 | Claim | Status |
 | --- | --- |
-| Normal CI build + 100+ JVM tests pass with the on-device code compiled in | **verified** in CI on every push (`docs/TESTING.md`) |
+| Normal CI build + all JVM tests pass with the on-device code compiled in | **verified** |
 | JSON protocol, response parsing, dialogue templates, cosine/keyword memory, permission gating, argument coercion | **verified** by JVM tests |
-| `needle3.cact` checksum constant matches upstream `fetch.py` | **verified** by `ModelManifestTest` |
-| The manual on-device workflow downloads the weights/engine and builds an APK containing both | **not yet run** — needs one manual dispatch (and network to the Cactus/HF hosts) |
-| Actual inference output for a real tool call on a phone | **not verified** — needs an arm64 device with the bundled APK |
-| Engine response field names | **unconfirmed upstream** — parser is defensive by design |
+| `needle3.cact` name + SHA-256 match upstream `fetch.py` | **verified** in CI against the real download |
+| An APK containing the official model exists as a CI artifact (`my-ai-phone-ondevice-apk`, ~54 MB) | **verified** |
+| The native engine is inside that APK | **no** — upstream publishes Android as a **static library** (`libcactus_engine.a`), and the step logged `engine=static`. The JNI wrapper still has to be compiled with the NDK |
+| Real inference / tool call on an arm64 phone | **not run** — needs the NDK-linked build first |
 
-Until the last three rows are true, the app reports `NOT_INSTALLED` /
-`RUNTIME_UNAVAILABLE` and the assistant answers from templates and memory only. That is
-the honest state, and it is visible in the UI rather than hidden.
+### The exact remaining step for M2
+
+Upstream Android distribution = static library + header (`engine/android/README.md`,
+`cactus download android-arm64`). Linking it is a bounded, mechanical task:
+
+1. copy `engine/android/cactus_jni.cpp` (same pinned revision) and `cactus_engine.h`
+   into `app/src/main/cpp/`;
+2. place the downloaded `libcactus_engine.a`, `libcactus_engine.h` and the mbedtls
+   archives (`arm64-v8a/lib/libmbed{crypto,tls,x509}.a`) beside it;
+3. add a `CMakeLists.txt` that builds `cactus_jni.cpp` and links
+   `cactus_engine`, `curl`, `mbedtls`, `mbedcrypto`, `mbedx509`, `android`, `log`, `z`,
+   with `abiFilters "arm64-v8a"` and `externalNativeBuild.cmake`;
+4. rebuild the on-device APK — `libcactus_engine.so` then appears under
+   `lib/arm64-v8a/`, and the loader (`CactusRuntime.ensureLibrary`) picks it up.
+
+Until that lands, the app's own status text is accurate: the model is verified on disk,
+the runtime is unavailable, and the assistant answers from templates and memory only.

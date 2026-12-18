@@ -6,7 +6,7 @@ This document is deliberately blunt about what has been executed and what has no
 
 | Item | Value |
 | --- | --- |
-| Workflow run | `49156806978` — **success** |
+| Workflow run | `50329497490` (Android CI, 128 tests) and `50333537571` (on-device APK) — **success** |
 | Commit | `1b7994f` (branch `arena/4bc5f5e5-my-agent`) |
 | JVM tests | 92 tests across 16 classes, all passing |
 | Artifacts | `my-ai-phone-apk` (9,059,055 B, debug + release), `build-log` |
@@ -148,7 +148,9 @@ claimed as passing.
 | --- | --- |
 | On-device code compiles and its logic is unit-tested on every push | executed |
 | `needle3.cact` checksum constant matches upstream | executed (`ModelManifestTest`) |
-| Manual workflow downloads weights + engine and bundles them in an APK | **not run yet** (needs one `workflow_dispatch`) |
+| Official `needle3.cact` downloaded and checksum-verified in CI | executed (runs `50332107499`, `50333537571`) |
+| APK containing the model built and inspected (`unzip -l`, 35,335,380 B archive) | executed (`50333537571`) |
+| Native engine inside that APK | **no** — upstream Android distribution is a static library (`engine=static`) |
 | Real inference / tool call on an arm64 phone | **not run yet** (needs hardware) |
 
 No inference result is claimed anywhere in this repository before those last two rows

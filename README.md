@@ -45,8 +45,12 @@ toolbar (**On-device AI**). Nothing on that screen calls a cloud API.
 
 Honest limits, in the app and in [docs/ONDEVICE.md](docs/ONDEVICE.md):
 
-* the official `needle3.cact` (~35 MB) and the arm64 engine are **not** in the normal
-  APK; run the manual workflow `On-device APK (Needle 3 + Cactus engine)`;
+* the normal push APK has no model; the tag-triggered workflow
+  `On-device APK (Needle 3 + Cactus engine)` builds one that **does** contain the
+  official, checksum-verified `needle3.cact` (artifact `my-ai-phone-ondevice-apk`, ~54 MB);
+* upstream publishes the Android engine as a **static** library, so `libcactus_engine.so`
+  is not in that APK yet — the NDK link is the one remaining M2 step
+  (`docs/ONDEVICE.md` §4);
 * x86 emulators cannot run the engine (official Android builds are arm64-v8a,
   armeabi-v7a, riscv64);
 * the engine's response field names are not documented upstream, so the parser is
