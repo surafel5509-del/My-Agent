@@ -28,6 +28,32 @@ XML views), because the target device is an older phone.
 See [docs/TESTING.md](docs/TESTING.md) for the exact list of what has been executed and
 what is a documented manual checklist.
 
+## On-device mode (offline, no backend)
+
+A second, fully offline path now ships alongside the online assistant:
+
+| Piece | What it is | Status |
+| --- | --- | --- |
+| **On-device AI** screen (Jetpack Compose, Material 3, dark/light) | Model status, checksum, load/unload, live offline assistant | implemented, CI-compiled |
+| Needle 3 runtime | `com.cactus.CactusJNI` bound to the official Cactus engine symbols + `libcactus_engine.so` packaging | implemented; engine/weights are fetched by a manual workflow |
+| Conversation | deterministic local templates + dialogue state (no second model, no cloud) | implemented, unit-tested |
+| Intent / tool calls | Needle 3 → allowlisted `ToolRuntime` with schema checks and level-3 confirmations | implemented, unit-tested; needs a real model to run |
+| Memory | Room `local_memory`, cosine search with Needle embeddings, keyword fallback | implemented, unit-tested |
+
+Enter it from the login screen (**Continue offline — no account**) or from the chat
+toolbar (**On-device AI**). Nothing on that screen calls a cloud API.
+
+Honest limits, in the app and in [docs/ONDEVICE.md](docs/ONDEVICE.md):
+
+* the official `needle3.cact` (~35 MB) and the arm64 engine are **not** in the normal
+  APK; run the manual workflow `On-device APK (Needle 3 + Cactus engine)`;
+* x86 emulators cannot run the engine (official Android builds are arm64-v8a,
+  armeabi-v7a, riscv64);
+* the engine's response field names are not documented upstream, so the parser is
+  defensive and surfaces raw output instead of inventing an answer;
+* no inference has been executed on hardware yet — the app reports
+  `NOT_INSTALLED` / `RUNTIME_UNAVAILABLE` until it can actually run.
+
 
 ---
 

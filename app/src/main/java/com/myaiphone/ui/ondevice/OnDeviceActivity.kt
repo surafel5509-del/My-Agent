@@ -271,9 +271,10 @@ class OnDeviceActivity : ComponentActivity() {
                     },
                     style = MaterialTheme.typography.labelSmall
                 )
-                if (snapshot.checksum != null) {
+                val checksum = snapshot.checksum
+                if (checksum != null) {
                     Text(
-                        "SHA-256 ${snapshot.checksum.take(16)}… ${if (snapshot.checksumValid) "verified" else "MISMATCH"}",
+                        "SHA-256 ${checksum.take(16)}… ${if (snapshot.checksumValid) "verified" else "MISMATCH"}",
                         style = MaterialTheme.typography.labelSmall,
                         fontFamily = FontFamily.Monospace,
                         color = if (snapshot.checksumValid) OnDeviceColors.Mint else OnDeviceColors.Red

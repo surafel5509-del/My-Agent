@@ -140,5 +140,14 @@
             android:layout_marginTop="8dp"
             android:text="@string/no_account"
             android:textAllCaps="false" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/offlineButton"
+            style="@style/Widget.MyAiPhone.Button.Outlined"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/continue_offline"
+            android:textAllCaps="false" />
     </LinearLayout>
 </ScrollView>

@@ -32,7 +32,7 @@ interface LocalMemoryDao {
     suspend fun insert(entry: LocalMemoryEntity): Long
 
     @Query("SELECT * FROM local_memory ORDER BY created_at DESC LIMIT :limit")
-    suspend fun recent(limit: Int = 200): List<LocalMemoryEntity>
+    suspend fun recent(limit: Int): List<LocalMemoryEntity>
 
     @Query("SELECT * FROM local_memory WHERE id = :id")
     suspend fun byId(id: Long): LocalMemoryEntity?

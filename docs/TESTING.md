@@ -42,6 +42,11 @@ This document is deliberately blunt about what has been executed and what has no
 | `AgentPlannerTest` | JSON plan parsing (plain, fenced, nested), step cap, title filtering, deterministic fallback on prose or gateway failure |
 | `McpSchemaTest` | MCP JSON-schema validation: required keys, null-as-missing, primitive/array types, enums, open vs closed objects |
 | `CompositeToolRuntimeTest` | phone tools keep their path; level 1 runs without asking; level 2/3 block on approval and never execute on rejection; allowlist rejects unknown tools; schema errors reject before execution |
+| `NeedleProtocolTest` | tools/messages JSON use the upstream OpenAI form; tool calls parse from object or string arguments; engine errors and garbage are reported as `Unparsable`, never as answers |
+| `DialogueEngineTest` | local templates answer small talk, refuse to swallow commands, use the injected clock, and state the real model status |
+| `MemoryIndexTest` | cosine similarity, semantic ranking, keyword fallback without vectors, byte round-trip |
+| `ModelManifestTest` | the published `needle3.cact` name/SHA-256 match upstream `fetch.py`; a known FIPS digest is reproduced; snapshots never claim readiness |
+| `OfflineAssistantTest` | tool calls execute only through the registry, sensitive tools block on approval, unknown tools are refused, missing model is stated, remember/recall round-trip, argument coercion |
 
 Robolectric runs the real Android framework classes on the JVM at API 26/27, so these
 tests exercise Android-8-specific code paths (permission helpers, Build checks) without a
@@ -134,3 +139,17 @@ and/or your Composio account; **not run** = deliberately not claimed.
 
 Cases 14–16 are the ones that need a phone and your Composio account; they are not
 claimed as passing.
+
+## On-device (Needle 3) verification status
+
+`docs/ONDEVICE.md` §4 is the authoritative table. Summary:
+
+| Item | Status |
+| --- | --- |
+| On-device code compiles and its logic is unit-tested on every push | executed |
+| `needle3.cact` checksum constant matches upstream | executed (`ModelManifestTest`) |
+| Manual workflow downloads weights + engine and bundles them in an APK | **not run yet** (needs one `workflow_dispatch`) |
+| Real inference / tool call on an arm64 phone | **not run yet** (needs hardware) |
+
+No inference result is claimed anywhere in this repository before those last two rows
+exist.

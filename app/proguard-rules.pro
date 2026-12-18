@@ -17,3 +17,12 @@
 
 # Accessibility service + floating service must keep their entry points
 -keep class com.myaiphone.service.** { *; }
+
+
+# ---- Cactus engine JNI -------------------------------------------------------
+# The native library resolves Java methods by exact name, so the bound class,
+# its native methods and the token callback must survive R8.
+-keep class com.cactus.CactusJNI { *; }
+-keep interface com.cactus.CactusTokenCallback { *; }
+-keep class com.cactus.** { *; }
+-dontwarn com.cactus.**

@@ -25,7 +25,7 @@ class MemoryRepository(private val dao: LocalMemoryDao) {
     suspend fun clear() = dao.clear()
 
     suspend fun search(query: String, queryVector: FloatArray?, topK: Int = 5): List<MemoryIndex.Hit> {
-        val rows = dao.recent()
+        val rows = dao.recent(200)
         val entries = rows.map {
             MemoryIndex.Entry(
                 id = it.id,
@@ -37,5 +37,5 @@ class MemoryRepository(private val dao: LocalMemoryDao) {
         return MemoryIndex.search(entries, query, queryVector, topK)
     }
 
-    suspend fun recent(limit: Int = 20): List<LocalMemoryEntity> = dao.recent(limit)
+    suspend fun recent(limit: Int): List<LocalMemoryEntity> = dao.recent(limit)
 }
