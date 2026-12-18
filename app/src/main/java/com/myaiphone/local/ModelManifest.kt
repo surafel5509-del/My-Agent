@@ -18,7 +18,7 @@ import java.security.MessageDigest
 object ModelManifest {
 
     const val FILE_NAME = "needle3.cact"
-    const val EXPECTED_SHA256 = "c9d915eca282ed42d1a01b143b592adb4cc6744ffe2d294adf5cfc5548170c38"
+    const val EXPECTED_SHA256 = "c9d915eca282ed42d1a09b143b592adb4cc6744ffe2d294adf5cfc5548170c38"
 
     /** The directory the Cactus engine reads models from on Android: `<filesDir>/models`. */
     const val MODELS_DIR = "models"

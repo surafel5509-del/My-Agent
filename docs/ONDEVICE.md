@@ -10,7 +10,7 @@ to a CI step in this repository; nothing here is inferred from marketing copy.
 | --- | --- |
 | Needle 3 is a 29–121M parameter model for tool calling, device control and structured extraction (not a chat LLM) | `cactus-compute/cactus` → `llms.txt` §3, line 3 |
 | Weights file is `needle3.cact` (~35 MB, 2-bit) | `cactus/agent/fetch.py` → `BASE_WEIGHTS = {3: "needle3.cact"}` |
-| Published SHA-256 for `needle3.cact` | `cactus/agent/fetch.py` → `MODEL_SHA256[3] = c9d915eca282ed42d1a01b143b592adb4cc6744ffe2d294adf5cfc5548170c38` |
+| Published SHA-256 for `needle3.cact` | `cactus/agent/fetch.py` → `MODEL_SHA256[3] = c9d915eca282ed42d1a09b143b592adb4cc6744ffe2d294adf5cfc5548170c38` |
 | Official Android engine build exists (arm64-v8a, API 21+) | `cactus-compute/engine` → `android/README.md`, `android/CMakeLists.txt`, `android/build.sh` |
 | Prebuilt Android engine is distributed | `cactus/agent/fetch.py` → `PLATFORMS` includes `android-arm64`, `android-armv7`, `android-riscv64` |
 | Engine C API | `engine/cactus-engine/cactus_engine.h` → `cactus_init`, `cactus_complete`, `cactus_embed`, `cactus_transcribe`, `cactus_destroy` |

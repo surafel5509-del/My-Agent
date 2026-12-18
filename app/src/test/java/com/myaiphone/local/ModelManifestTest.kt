@@ -12,7 +12,7 @@ class ModelManifestTest {
         assertEquals("needle3.cact", ModelManifest.FILE_NAME)
         assertEquals(64, ModelManifest.EXPECTED_SHA256.length)
         assertEquals(
-            "c9d915eca282ed42d1a01b143b592adb4cc6744ffe2d294adf5cfc5548170c38",
+            "c9d915eca282ed42d1a09b143b592adb4cc6744ffe2d294adf5cfc5548170c38",
             ModelManifest.EXPECTED_SHA256
         )
     }

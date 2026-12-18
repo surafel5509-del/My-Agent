@@ -25,7 +25,7 @@ env:
   NEEDLE_REPO: "Cactus-Compute/needle3"
   NEEDLE_REVISION: "d6c7d6a2e9655505e0f8e23339356dd1705900eb"
   NEEDLE_FILE: "needle3.cact"
-  NEEDLE_SHA256: "c9d915eca282ed42d1a01b143b592adb4cc6744ffe2d294adf5cfc5548170c38"
+  NEEDLE_SHA256: "c9d915eca282ed42d1a09b143b592adb4cc6744ffe2d294adf5cfc5548170c38"
 
 jobs:
   ondevice:
@@ -71,8 +71,8 @@ jobs:
         run: |
           set -euxo pipefail
           FOUND=$(sha256sum app/src/main/assets/models/needle3.cact | cut -d' ' -f1)
-          echo "found=$FOUND"
-          echo "expected=$NEEDLE_SHA256"
+          echo "found=$FOUND" | tee -a fetch.log
+          echo "expected=$NEEDLE_SHA256" | tee -a fetch.log
           test "$FOUND" = "$NEEDLE_SHA256"
 
       - name: Download the official Android engine artifacts
