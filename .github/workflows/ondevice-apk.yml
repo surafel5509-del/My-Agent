@@ -4,6 +4,11 @@ name: On-device APK (Needle 3 + Cactus engine)
 # official Android engine from the upstream Cactus distribution, then bundles them in
 # the APK. The normal push build stays model-free so it stays fast and reproducible.
 on:
+  # Tagged releases also build this APK (workflow_dispatch needs extra permissions that
+  # are not always available, so pushing an `ondevice-*` tag is the reliable trigger).
+  push:
+    tags:
+      - "ondevice-*"
   workflow_dispatch:
     inputs:
       assemble_release:
@@ -68,7 +73,7 @@ jobs:
           gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee ondevice-build.log
 
       - name: Assemble release APK (optional)
-        if: inputs.assemble_release
+        if: github.event_name == 'workflow_dispatch' && inputs.assemble_release
         run: |
           set -o pipefail
           gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee -a ondevice-build.log
