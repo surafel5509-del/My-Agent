@@ -1,11 +1,13 @@
 name: On-device APK (Needle 3 + Cactus engine)
 
-# Manual only: this job downloads the official Needle 3 weights (~35 MB) and the
-# official Android engine from the upstream Cactus distribution, then bundles them in
-# the APK. The normal push build stays model-free so it stays fast and reproducible.
+# Fetches the official Needle 3 weights and the official Cactus Android artifacts,
+# verifies every published checksum, then builds an APK that contains the model.
+#
+# Everything is pinned to the revisions published in `cactus-compute/cactus` →
+# `cactus/agent/fetch.py` (ENGINE_VERSION 4.2.2, ENGINE_REVISION 7a7cdaec…,
+# MODEL_REVISIONS[3] d6c7d6a2…, MODEL_SHA256[3] c9d915…). If upstream publishes a new
+# pin, this workflow fails the checksum step instead of silently using other bytes.
 on:
-  # Tagged releases also build this APK (workflow_dispatch needs extra permissions that
-  # are not always available, so pushing an `ondevice-*` tag is the reliable trigger).
   push:
     tags:
       - "ondevice-*"
@@ -15,6 +17,15 @@ on:
         description: "Also build a minified release APK"
         type: boolean
         default: false
+
+env:
+  CACTUS_ENGINE_VERSION: "4.2.2"
+  CACTUS_ENGINE_REVISION: "7a7cdaecce37d83bea9060a1b8be81daba02c00c"
+  CACTUS_ENGINE_MANIFEST_SHA256: "bf121e6c66e933b0a310d39e36606509aff1e1aa4ff63aa7544683ee32b5e1a7"
+  NEEDLE_REPO: "Cactus-Compute/needle3"
+  NEEDLE_REVISION: "d6c7d6a2e9655505e0f8e23339356dd1705900eb"
+  NEEDLE_FILE: "needle3.cact"
+  NEEDLE_SHA256: "c9d915eca282ed42d1a01b143b592adb4cc6744ffe2d294adf5cfc5548170c38"
 
 jobs:
   ondevice:
@@ -30,44 +41,93 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
-      # Official Cactus distribution: `pip install cactus-compute`, then
-      # `cactus download needle3` and `cactus download android-arm64`.
-      - name: Fetch official Needle 3 weights and Android engine
+      - name: Install huggingface_hub
+        run: |
+          python3 -m pip install --upgrade pip huggingface_hub 2>&1 | tee -a fetch.log
+
+      - name: Download needle3.cact (official repository + pinned revision)
         run: |
           set -euxo pipefail
-          python3 -m pip install --upgrade pip
-          python3 -m pip install "cactus-compute>=4"
-          mkdir -p app/src/main/assets/models app/src/main/jniLibs/arm64-v8a
-          cactus download needle3 --out app/src/main/assets/models
-          cactus download android-arm64 --out /tmp/cactus-android
-          find /tmp/cactus-android -maxdepth 3 -type f | head -50
-          SO=$(find /tmp/cactus-android -type f -name "*.so" | head -1)
-          test -n "$SO"
-          cp -v "$SO" app/src/main/jniLibs/arm64-v8a/libcactus_engine.so
-          ls -lh app/src/main/assets/models app/src/main/jniLibs/arm64-v8a
+          mkdir -p app/src/main/assets/models
+          python3 - <<'PY' 2>&1 | tee -a fetch.log
+          import os, shutil
+          from huggingface_hub import hf_hub_download
+          path = hf_hub_download(
+              repo_id=os.environ["NEEDLE_REPO"],
+              filename=os.environ["NEEDLE_FILE"],
+              revision=os.environ["NEEDLE_REVISION"],
+          )
+          target = os.path.join("app/src/main/assets/models", os.environ["NEEDLE_FILE"])
+          shutil.copyfile(path, target)
+          print("downloaded", path, "->", target, os.path.getsize(target), "bytes")
+          PY
+          ls -lh app/src/main/assets/models
 
       - name: Verify the published SHA-256 of needle3.cact
         run: |
           set -euxo pipefail
           FOUND=$(sha256sum app/src/main/assets/models/needle3.cact | cut -d' ' -f1)
-          EXPECTED=c9d915eca282ed42d1a01b143b592adb4cc6744ffe2d294adf5cfc5548170c38
           echo "found=$FOUND"
-          echo "expected=$EXPECTED"
-          test "$FOUND" = "$EXPECTED"
+          echo "expected=$NEEDLE_SHA256"
+          test "$FOUND" = "$NEEDLE_SHA256"
 
-      - name: Unpack check lists
+      - name: Download the official Android engine artifacts
         run: |
-          python3 - <<'PY'
-          import zipfile, sys
-          # The APK is built below; this step only records what was downloaded.
-          import os
-          for root in ("app/src/main/assets/models", "app/src/main/jniLibs/arm64-v8a"):
-              for name in sorted(os.listdir(root)):
-                  print(root, name, os.path.getsize(os.path.join(root, name)))
-          PY
+          set -euxo pipefail
+          mkdir -p /tmp/cactus-android app/src/main/jniLibs/arm64-v8a
+          python3 - <<'PY' 2>&1 | tee -a fetch.log
+          import hashlib, json, os, shutil
+          from huggingface_hub import hf_hub_download
 
-      - name: Assemble debug APK with the model bundled
+          version = os.environ["CACTUS_ENGINE_VERSION"]
+          revision = os.environ["CACTUS_ENGINE_REVISION"]
+          prefix = f"releases/{version}/"
+
+          manifest_path = hf_hub_download(
+              repo_id="Cactus-Compute/cactus", filename=prefix + "manifest.json", revision=revision
+          )
+          digest = hashlib.sha256(open(manifest_path, "rb").read()).hexdigest()
+          print("manifest sha256:", digest)
+          assert digest == os.environ["CACTUS_ENGINE_MANIFEST_SHA256"], "engine manifest checksum mismatch"
+          manifest = json.load(open(manifest_path))
+
+          names = sorted(p for p in manifest["files"] if p.startswith("android-arm64/"))
+          print("android-arm64 artifacts:")
+          for name in names:
+              print(" ", name, manifest["files"][name])
+
+          if not names:
+              raise SystemExit("android-arm64 is missing from the pinned engine release")
+
+          for name in names:
+              path = hf_hub_download(repo_id="Cactus-Compute/cactus", filename=prefix + name, revision=revision)
+              target = os.path.join("/tmp/cactus-android", os.path.basename(name))
+              shutil.copyfile(path, target)
+              print("saved", target, os.path.getsize(target))
+          PY
+          ls -lh /tmp/cactus-android
+
+      - name: Stage the shared library when one is published
+        run: |
+          set -euxo pipefail
+          SO=$(find /tmp/cactus-android -maxdepth 1 -type f -name "*.so" | head -1 || true)
+          if [ -n "$SO" ]; then
+            cp -v "$SO" app/src/main/jniLibs/arm64-v8a/libcactus_engine.so
+            echo "engine=shared" >> "$GITHUB_ENV"
+          else
+            echo "No .so in the published android-arm64 artifacts." | tee -a fetch.log
+            echo "Upstream ships the Android engine as a static library; the JNI wrapper must"
+            echo "be compiled with the NDK (see engine/android/cactus_jni.cpp). The APK built"
+            echo "here therefore contains the model but not the engine." | tee -a fetch.log
+            echo "engine=static" >> "$GITHUB_ENV"
+          fi
+          ls -lh app/src/main/jniLibs/arm64-v8a || true
+
+      - name: Assemble debug APK
         run: |
           set -o pipefail
           gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee ondevice-build.log
@@ -78,13 +138,17 @@ jobs:
           set -o pipefail
           gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee -a ondevice-build.log
 
-      - name: Prove the model and engine are inside the APK
+      - name: Prove what is inside the APK
         run: |
           set -euxo pipefail
           APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
           unzip -l "$APK" | tee apk-contents.txt
           grep -q "assets/models/needle3.cact" apk-contents.txt
-          grep -q "lib/arm64-v8a/libcactus_engine.so" apk-contents.txt
+          {
+            echo "engine=${{ env.engine }}"
+            echo "apk=$APK"
+            grep -E "needle3.cact|libcactus" apk-contents.txt
+          } | tee bundle-report.txt
 
       - uses: actions/upload-artifact@v4
         with:
@@ -93,18 +157,21 @@ jobs:
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
             apk-contents.txt
+            bundle-report.txt
             ondevice-build.log
+            fetch.log
           if-no-files-found: error
 
-      - name: Report failure details
+      - name: Report failure details as an annotation
         if: failure()
         run: |
           python3 - <<'PY'
           import os
-          text = ""
-          for name in ("ondevice-build.log",):
+          parts = []
+          for name in ("fetch.log", "ondevice-build.log"):
               if os.path.exists(name):
                   with open(name, encoding="utf-8", errors="replace") as fh:
-                      text = "\n".join(fh.read().splitlines()[-120:])
-          print("::error::" + (text or "on-device build failed before Gradle produced a log").replace("%", "%25").replace("\n", "%0A"))
+                      parts.append("== " + name + " ==\n" + "\n".join(fh.read().splitlines()[-80:]))
+          text = "\n".join(parts) or "failed before any log was written"
+          print("::error::" + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
           PY
